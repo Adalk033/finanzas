@@ -1,5 +1,4 @@
 import { ActionButton } from '../ActionButton'
-import { FilterChips } from '../FilterChips'
 import {
   Bar,
   BarChart,
@@ -15,7 +14,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { DASHBOARD_BALANCE_CHART_COLORS, DEFAULT_DASHBOARD_FILTERS, formatCurrency, formatIsoDate } from '../../app/appHelpers'
+import { DASHBOARD_BALANCE_CHART_COLORS, formatCurrency, formatIsoDate } from '../../app/appHelpers'
 import type {
   DashboardBalanceEvolution,
   DashboardBalanceEvolutionPeriod,
@@ -88,15 +87,7 @@ export function DashboardSection({
     ...point,
     label: formatIsoDate(point.date),
   }))
-  const expenseFilter = dashboardExpensePeriod === DEFAULT_DASHBOARD_FILTERS.expensePeriod
-    ? undefined
-    : DASHBOARD_EXPENSE_PERIOD_OPTIONS.find(({ value }) => value === dashboardExpensePeriod)
-  const balanceFilter = dashboardBalanceEvolutionPeriod === DEFAULT_DASHBOARD_FILTERS.balanceEvolutionPeriod
-    ? undefined
-    : DASHBOARD_BALANCE_EVOLUTION_PERIOD_OPTIONS.find(({ value }) => value === dashboardBalanceEvolutionPeriod)
   const filtersDisabled = !hasConfig || isDashboardLoading
-  const clearExpenseFilter = (): void => { void onDashboardExpensePeriodChange(DEFAULT_DASHBOARD_FILTERS.expensePeriod) }
-  const clearBalanceFilter = (): void => { void onDashboardBalanceEvolutionPeriodChange(DEFAULT_DASHBOARD_FILTERS.balanceEvolutionPeriod) }
 
   return (
     <section className="card dashboard-page">
@@ -219,12 +210,8 @@ export function DashboardSection({
                   </button>
                 ))}
               </nav>
-              <ActionButton onClick={clearExpenseFilter} icon="reset" label="Limpiar filtros" disabled={filtersDisabled || !expenseFilter} />
             </div>
           </header>
-          <FilterChips disabled={filtersDisabled} chips={expenseFilter
-            ? [{ key: 'expense-period', label: `Periodo: ${expenseFilter.label}`, onRemove: clearExpenseFilter }]
-            : []} />
           {dashboardExpensesByCategory.length === 0 ? (
             <p className="card__subtitle">Sin datos para el periodo seleccionado.</p>
           ) : (
@@ -305,12 +292,8 @@ export function DashboardSection({
                   </button>
                 ))}
               </nav>
-              <ActionButton onClick={clearBalanceFilter} icon="reset" label="Limpiar filtros" disabled={filtersDisabled || !balanceFilter} />
             </div>
           </header>
-          <FilterChips disabled={filtersDisabled} chips={balanceFilter
-            ? [{ key: 'balance-period', label: `Periodo: ${balanceFilter.label}`, onRemove: clearBalanceFilter }]
-            : []} />
           {dashboardBalanceEvolution.series.length === 0 ? (
             <p className="card__subtitle">No hay cuentas de debito/cuenta para graficar.</p>
           ) : (
