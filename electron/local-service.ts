@@ -4,13 +4,7 @@ import type { ApiResponse } from '../src/types/config.js'
 import { SIDEBAR_GROUP_IDS, type SidebarPreferences } from '../src/types/navigation.js'
 import { reminderText, simulationMessagesForDisplay, transactionDescription } from './generated-messages.js'
 import { getDatabase } from './local-db.js'
-import { settleStatements } from './statement-settlement.js'
-import {
-  type InstrumentRow,
-  applyInstrumentImpact,
-  getBalanceInstrument,
-  getInstrument,
-} from './services/balances.js'
+import { applyInstrumentImpact, getBalanceInstrument, getInstrument } from './services/balances.js'
 import { deleteBank, listBanks, saveBank } from './services/banks.js'
 import {
   deleteCategory,
@@ -32,17 +26,27 @@ import {
   toNullableNumber,
   toNumber,
 } from './services/database-rows.js'
-import {
-  addDays,
-  addMonths,
-  boundedDate,
-  latestCutOffDate,
-  nextMonthlyDateOnOrAfter,
-  todayIso,
-} from './services/dates.js'
+import { addDays, addMonths, nextMonthlyDateOnOrAfter, todayIso } from './services/dates.js'
 import { NotFoundError, ValidationError, safeError } from './services/errors.js'
 import { calculateMsiMonthlyAmountCents, computeMsiStartDate, syncMsiRemaining } from './services/msi.js'
+import {
+  deleteStatement,
+  ensureAutomaticStatements,
+  listStatementMovements,
+  listStatements,
+  refreshInstrumentStatements,
+  saveStatement,
+} from './services/statements.js'
 import { mapTransaction, transactionFrom, transactionSelect } from './services/transaction-records.js'
+import {
+  AUTO_ADJUSTMENT_DESCRIPTION,
+  AUTO_ADJUSTMENT_NOTE_PREFIX,
+  deleteTransfer,
+  listTransfers,
+  mapTransfer,
+  saveTransfer,
+  transferSelect,
+} from './services/transfers.js'
 import {
   type Input,
   filterChoices,
@@ -76,7 +80,6 @@ const LAST_FOUR = /^\d{4}$/
 const INSTRUMENT_TYPES = new Set(['credit_card', 'debit_card', 'account'])
 const TRANSACTION_TYPES = new Set(['expense', 'income'])
 const MOVEMENT_FILTER_TYPES = new Set([...TRANSACTION_TYPES, 'card_payment'])
-const TRANSFER_TYPES = new Set(['card_payment', 'inter_account', 'other'])
 const PAYMENT_TYPES = new Set(['fixed', 'variable'])
 const LOAN_PAYMENT_FREQUENCIES = new Set(['weekly', 'biweekly', 'monthly'])
 const BILLING_CYCLES = new Set(['monthly', 'yearly', 'weekly'])
@@ -92,8 +95,6 @@ const TRANSACTIONS_PAGE_SIZE = 10
 const TRANSACTIONS_MAX_PAGE = 1_000_000
 const MULTIPLE_FILTER_ROUTES = new Set(['/transactions', '/family-expenses', '/budgets'])
 const MAX_FILTER_ROUTE_LENGTH = 24_576
-const AUTO_ADJUSTMENT_NOTE_PREFIX = 'AUTO_ADJUSTMENT_TRANSFER:'
-const AUTO_ADJUSTMENT_DESCRIPTION = 'Otros (por ajuste)'
 
 function mapInstrument(row: DbRow): Record<string, unknown> {
   const creditLimit = toNumber(row.credit_limit_cents)
@@ -137,51 +138,6 @@ function mapFamilyExpense(row: DbRow): Record<string, unknown> {
     amount: fromCents(row.amount_cents),
     description: row.description,
     expenseDate: row.expense_date,
-    notes: row.notes ?? null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }
-}
-
-function mapStatement(row: DbRow): Record<string, unknown> {
-  return {
-    id: toNumber(row.id),
-    instrumentId: toNumber(row.instrument_id),
-    instrumentName: row.instrument_name ?? null,
-    cutOffDate: row.cut_off_date,
-    paymentDueDate: row.payment_due_date,
-    totalAmount: fromCents(row.total_amount_cents),
-    minimumPayment: fromCents(row.minimum_payment_cents),
-    noInterestPayment: fromCents(row.no_interest_payment_cents),
-    isPaid: toBoolean(row.is_paid),
-    paidAmount: fromCents(row.paid_amount_cents),
-    reconciliationApplied: toNumber(row.reconciliation_applied_cents) / 100,
-    outstandingAmount: Math.max(
-      toNumber(row.total_amount_cents) - toNumber(row.paid_amount_cents) - toNumber(row.reconciliation_applied_cents),
-      0,
-    ) / 100,
-    paidDate: row.paid_date ?? null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }
-}
-
-function mapTransfer(row: DbRow): Record<string, unknown> {
-  return {
-    id: toNumber(row.id),
-    sourceInstrumentId: toNumber(row.source_instrument_id),
-    sourceInstrumentName: row.source_instrument_name ?? null,
-    sourceInstrumentType: row.source_instrument_type ?? null,
-    destinationInstrumentId: toNumber(row.destination_instrument_id),
-    destinationInstrumentName: row.destination_instrument_name ?? null,
-    destinationInstrumentType: row.destination_instrument_type ?? null,
-    amount: fromCents(row.amount_cents),
-    currencyId: toNumber(row.currency_id),
-    transferDate: row.transfer_date,
-    type: row.type,
-    statementId: toNullableNumber(row.statement_id),
-    loanId: toNullableNumber(row.loan_id),
-    description: row.description ?? null,
     notes: row.notes ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -361,26 +317,6 @@ function instrumentSelect(where = ''): string {
     FROM financial_instruments i
     JOIN banks b ON b.id = i.bank_id
     LEFT JOIN financial_instruments linked ON linked.id = i.linked_account_id
-    ${where}
-  `
-}
-
-function statementSelect(where = ''): string {
-  return `
-    SELECT st.*, i.name AS instrument_name
-    FROM credit_card_statements st
-    JOIN financial_instruments i ON i.id = st.instrument_id
-    ${where}
-  `
-}
-
-function transferSelect(where = ''): string {
-  return `
-    SELECT tr.*, source.name AS source_instrument_name, source.type AS source_instrument_type,
-           destination.name AS destination_instrument_name, destination.type AS destination_instrument_type
-    FROM transfers tr
-    JOIN financial_instruments source ON source.id = tr.source_instrument_id
-    JOIN financial_instruments destination ON destination.id = tr.destination_instrument_id
     ${where}
   `
 }
@@ -1097,541 +1033,6 @@ function getFamilyDashboard(db: Database.Database, month: string): Record<string
     expensesByCategory: categories.map((row) => ({ category: row.category ?? t('common.noCategory'), total: toNumber(row.total) / 100 })),
     monthlyTrend,
   }
-}
-
-function defaultPaymentDueDate(cutOffDate: string, paymentDueDay: number): string {
-  const date = new Date(`${cutOffDate}T00:00:00Z`)
-  const year = date.getUTCFullYear()
-  const month = date.getUTCMonth()
-  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
-  let candidate = new Date(Date.UTC(year, month, Math.min(paymentDueDay, lastDay)))
-  if (candidate.toISOString().slice(0, 10) <= cutOffDate) {
-    const nextMonth = month + 1
-    const nextYear = year + Math.floor(nextMonth / 12)
-    const normalizedMonth = nextMonth % 12
-    const nextLastDay = new Date(Date.UTC(nextYear, normalizedMonth + 1, 0)).getUTCDate()
-    candidate = new Date(Date.UTC(nextYear, normalizedMonth, Math.min(paymentDueDay, nextLastDay)))
-  }
-  return candidate.toISOString().slice(0, 10)
-}
-
-function previousCutOffDate(cutOffDate: string): string {
-  return addMonths(cutOffDate, -1, Number(cutOffDate.slice(8, 10)))
-}
-
-function statementMovementRows(
-  db: Database.Database,
-  instrumentId: number,
-  cutOffDate: string,
-): DbRow[] {
-  const previous = previousCutOffDate(cutOffDate)
-  const rows = db.prepare(`
-    ${transactionSelect(`
-      WHERE t.instrument_id = ?
-        AND (
-          (t.is_msi = 0 AND t.transaction_date > ? AND t.transaction_date <= ?)
-          OR
-          (t.is_msi = 1 AND t.msi_start_date <= ?)
-        )
-    `)}
-    ORDER BY t.transaction_date DESC, t.id DESC
-  `).all(instrumentId, previous, cutOffDate, cutOffDate) as DbRow[]
-  return rows.filter((row) => {
-    if (row.source_type === 'opening_balance') {
-      return false
-    }
-    if (row.source_type === 'reconciliation') {
-      return row.type === 'expense' && toBoolean(row.affects_balance)
-    }
-    if (!toBoolean(row.is_msi)) {
-      return true
-    }
-    const start = new Date(`${String(row.msi_start_date)}T00:00:00Z`)
-    const end = new Date(`${cutOffDate}T00:00:00Z`)
-    const elapsed = (end.getUTCFullYear() - start.getUTCFullYear()) * 12
-      + end.getUTCMonth() - start.getUTCMonth()
-    return elapsed >= 0 && elapsed < toNumber(row.msi_months)
-  })
-}
-
-function calculateStatementTotal(
-  db: Database.Database,
-  instrumentId: number,
-  cutOffDate: string,
-): number {
-  const previous = previousCutOffDate(cutOffDate)
-  const regular = db.prepare(`
-    SELECT COALESCE(SUM(CASE WHEN type = 'expense' THEN amount_cents ELSE -amount_cents END), 0) AS total
-    FROM transactions
-    WHERE instrument_id = ? AND is_msi = 0 AND transaction_date > ? AND transaction_date <= ?
-      AND COALESCE(source_type, '') <> 'opening_balance'
-      AND (COALESCE(source_type, '') <> 'reconciliation' OR (type = 'expense' AND affects_balance = 1))
-  `).get(instrumentId, previous, cutOffDate) as { total: number }
-  const msiRows = db.prepare(`
-    SELECT amount_cents, msi_start_date, msi_months, msi_monthly_amount_cents
-    FROM transactions
-    WHERE instrument_id = ? AND is_msi = 1 AND msi_start_date <= ?
-  `).all(instrumentId, cutOffDate) as Array<{
-    msi_start_date: string
-    msi_months: number
-    msi_monthly_amount_cents: number
-    amount_cents: number
-  }>
-  let msiTotal = 0
-  for (const row of msiRows) {
-    const start = new Date(`${row.msi_start_date}T00:00:00Z`)
-    const end = new Date(`${cutOffDate}T00:00:00Z`)
-    const elapsed = (end.getUTCFullYear() - start.getUTCFullYear()) * 12
-      + end.getUTCMonth() - start.getUTCMonth()
-    if (elapsed >= 0 && elapsed < row.msi_months) {
-      msiTotal += elapsed === row.msi_months - 1
-        ? row.amount_cents - row.msi_monthly_amount_cents * (row.msi_months - 1)
-        : row.msi_monthly_amount_cents
-    }
-  }
-  return Math.max(0, toNumber(regular.total) + msiTotal)
-}
-
-function refreshInstrumentStatements(db: Database.Database, instrumentId: number): void {
-  const rows = db.prepare(`
-    SELECT id, cut_off_date FROM credit_card_statements WHERE instrument_id = ?
-    ORDER BY cut_off_date, id
-  `).all(instrumentId) as Array<{ id: number; cut_off_date: string }>
-  if (rows.length === 0) return
-
-  const charges = rows.map((row) => ({
-    id: row.id, date: row.cut_off_date, amountCents: calculateStatementTotal(db, instrumentId, row.cut_off_date),
-  }))
-  const payments = db.prepare(`
-    SELECT id, transfer_date AS date, amount_cents AS amountCents,
-           requested_statement_id AS requestedStatementId
-    FROM transfers
-    WHERE destination_instrument_id = ? AND type = 'card_payment'
-    ORDER BY transfer_date, id
-  `).all(instrumentId) as Array<{
-    id: number; date: string; amountCents: number; requestedStatementId: number | null
-  }>
-  const balanceEntries = db.prepare(`
-    SELECT source_type, transaction_date AS date, amount_cents AS amountCents
-    FROM transactions
-    WHERE instrument_id = ? AND (
-      (source_type = 'opening_balance' AND type = 'expense')
-      OR (source_type = 'reconciliation' AND type = 'income' AND affects_balance = 1)
-    )
-    ORDER BY transaction_date, id
-  `).all(instrumentId) as Array<{ source_type: string; date: string; amountCents: number }>
-  const settlements = settleStatements(
-    charges,
-    payments,
-    balanceEntries.filter((entry) => entry.source_type === 'reconciliation'),
-    balanceEntries.filter((entry) => entry.source_type === 'opening_balance'),
-  )
-
-  const saveAllocation = db.prepare(`
-    INSERT INTO statement_payment_allocations (transfer_id, statement_id, amount_cents)
-    SELECT @transferId, @statementId, @amountCents
-    WHERE NOT EXISTS (
-      SELECT 1 FROM statement_payment_allocations
-      WHERE transfer_id = @transferId AND statement_id = @statementId AND amount_cents = @amountCents
-    )
-    ON CONFLICT (transfer_id, statement_id) DO UPDATE SET amount_cents = excluded.amount_cents
-  `)
-  const deleteAllocation = db.prepare(`
-    DELETE FROM statement_payment_allocations WHERE transfer_id = ? AND statement_id = ?
-  `)
-  const previousAllocations = db.prepare(`
-    SELECT a.transfer_id, a.statement_id
-    FROM statement_payment_allocations a JOIN transfers t ON t.id = a.transfer_id
-    WHERE t.destination_instrument_id = ? AND t.type = 'card_payment'
-  `).all(instrumentId) as Array<{ transfer_id: number; statement_id: number }>
-  for (const allocation of previousAllocations) {
-    if (!settlements.get(allocation.statement_id)?.payments.has(allocation.transfer_id)) {
-      deleteAllocation.run(allocation.transfer_id, allocation.statement_id)
-    }
-  }
-
-  const update = db.prepare(`
-    UPDATE credit_card_statements
-    SET total_amount_cents = @total, paid_amount_cents = @paid, reconciliation_applied_cents = @reconciled,
-        is_paid = @isPaid, paid_date = @paidDate, updated_at = datetime('now')
-    WHERE id = @id AND (
-      total_amount_cents <> @total OR paid_amount_cents IS NOT @paid
-      OR reconciliation_applied_cents <> @reconciled OR is_paid <> @isPaid OR paid_date IS NOT @paidDate
-    )
-  `)
-  const dismissReminders = db.prepare(`
-    UPDATE reminders SET is_dismissed = 1, updated_at = datetime('now')
-    WHERE reference_type = 'statement' AND reference_id = ? AND is_dismissed = 0
-  `)
-  const firstAllocatedStatement = new Map<number, number>()
-  for (const charge of charges) {
-    const settlement = settlements.get(charge.id)!
-    let paid = 0
-    for (const [transferId, amountCents] of settlement.payments) {
-      saveAllocation.run({ transferId, statementId: charge.id, amountCents })
-      paid += amountCents
-      if (!firstAllocatedStatement.has(transferId)) {
-        firstAllocatedStatement.set(transferId, charge.id)
-      }
-    }
-    update.run({
-      id: charge.id,
-      total: charge.amountCents,
-      paid,
-      reconciled: settlement.reconciliationCents,
-      isPaid: Number(charge.amountCents > 0 && settlement.remainingCents === 0),
-      paidDate: settlement.settledDate,
-    })
-    if (settlement.remainingCents === 0 && charge.amountCents > 0) {
-      dismissReminders.run(charge.id)
-    }
-  }
-  const updateTransfer = db.prepare(`
-    UPDATE transfers SET statement_id = @statementId WHERE id = @id AND statement_id IS NOT @statementId
-  `)
-  for (const payment of payments) {
-    updateTransfer.run({ id: payment.id, statementId: firstAllocatedStatement.get(payment.id) ?? null })
-  }
-}
-
-function ensureAutomaticStatements(db: Database.Database): void {
-  const cards = db.prepare(`
-    SELECT id, cut_off_day, payment_due_day
-    FROM financial_instruments
-    WHERE type = 'credit_card' AND is_active = 1
-      AND cut_off_day IS NOT NULL AND payment_due_day IS NOT NULL
-  `).all() as Array<{ id: number; cut_off_day: number; payment_due_day: number }>
-  const earliestTransaction = db.prepare(`
-    SELECT MIN(transaction_date) AS first_date FROM transactions WHERE instrument_id = ?
-  `)
-  const insert = db.prepare(`
-    INSERT OR IGNORE INTO credit_card_statements (
-      instrument_id, cut_off_date, payment_due_date
-    ) VALUES (?, ?, ?)
-  `)
-  db.transaction(() => {
-    for (const card of cards) {
-      const latest = latestCutOffDate(todayIso(), card.cut_off_day)
-      const earliest = earliestTransaction.get(card.id) as { first_date: string | null }
-      let candidate = latest
-      if (earliest.first_date) {
-        const first = new Date(`${earliest.first_date}T00:00:00Z`)
-        candidate = boundedDate(first.getUTCFullYear(), first.getUTCMonth(), card.cut_off_day)
-        if (candidate < earliest.first_date) {
-          candidate = addMonths(candidate, 1, card.cut_off_day)
-        }
-      }
-      let generated = 0
-      while (candidate <= latest && generated < 60) {
-        insert.run(card.id, candidate, defaultPaymentDueDate(candidate, card.payment_due_day))
-        candidate = addMonths(candidate, 1, card.cut_off_day)
-        generated += 1
-      }
-    }
-    const statementInstruments = db.prepare(`
-      SELECT DISTINCT instrument_id FROM credit_card_statements
-    `).all() as Array<{ instrument_id: number }>
-    for (const { instrument_id } of statementInstruments) {
-      refreshInstrumentStatements(db, instrument_id)
-    }
-    syncMsiRemaining(db)
-  })()
-}
-
-function listStatements(db: Database.Database, instrumentId?: number): Record<string, unknown>[] {
-  ensureAutomaticStatements(db)
-  const rows = instrumentId
-    ? db.prepare(`${statementSelect('WHERE st.instrument_id = ?')} ORDER BY st.cut_off_date DESC`).all(instrumentId)
-    : db.prepare(`${statementSelect()} ORDER BY st.cut_off_date DESC, st.id DESC`).all()
-  return (rows as DbRow[]).map(mapStatement)
-}
-
-function saveStatement(db: Database.Database, body: Input, id?: number): Record<string, unknown> {
-  if (id) {
-    const existing = requireEntity(db, 'credit_card_statements', id)
-    const paymentDueDate = optionalDate(body, 'paymentDueDate') ?? String(existing.payment_due_date)
-    const minimumPayment = body.minimumPayment === undefined
-      ? toNullableNumber(existing.minimum_payment_cents)
-      : optionalMoneyToCents(body, 'minimumPayment')
-    const noInterestPayment = body.noInterestPayment === undefined
-      ? toNullableNumber(existing.no_interest_payment_cents)
-      : optionalMoneyToCents(body, 'noInterestPayment')
-    db.prepare(`
-      UPDATE credit_card_statements
-      SET payment_due_date = ?, minimum_payment_cents = ?, no_interest_payment_cents = ?,
-          updated_at = datetime('now')
-      WHERE id = ?
-    `).run(
-      paymentDueDate, minimumPayment, noInterestPayment, id,
-    )
-  } else {
-    const instrumentId = requiredInteger(body, 'instrumentId')
-    const instrument = getInstrument(db, instrumentId)
-    if (instrument.type !== 'credit_card') {
-      throw new ValidationError(t('validation.statementsAreOnlyAvailableForCreditCards'))
-    }
-    const cutOffDate = requiredDate(body, 'cutOffDate')
-    const paymentDueDate = optionalDate(body, 'paymentDueDate')
-      ?? defaultPaymentDueDate(cutOffDate, toNumber(instrument.payment_due_day ?? 1))
-    const minimumPayment = optionalMoneyToCents(body, 'minimumPayment')
-    const noInterestPayment = optionalMoneyToCents(body, 'noInterestPayment')
-    id = db.transaction(() => {
-      const result = db.prepare(`
-        INSERT INTO credit_card_statements (
-          instrument_id, cut_off_date, payment_due_date, minimum_payment_cents, no_interest_payment_cents
-        ) VALUES (?, ?, ?, ?, ?)
-      `).run(instrumentId, cutOffDate, paymentDueDate, minimumPayment, noInterestPayment)
-      refreshInstrumentStatements(db, instrumentId)
-      return Number(result.lastInsertRowid)
-    })()
-  }
-  return mapStatement(asRow(db.prepare(statementSelect('WHERE st.id = ?')).get(id)))
-}
-
-function deleteStatement(db: Database.Database, id: number): { id: number } {
-  return db.transaction(() => {
-    const statement = requireEntity(db, 'credit_card_statements', id)
-    const linked = db.prepare(`
-      SELECT 1 FROM statement_payment_allocations WHERE statement_id = ? LIMIT 1
-    `).get(id)
-    if (linked) {
-      throw new ValidationError(t('validation.aStatementWithAssociatedPaymentsCannotBeDeleted'))
-    }
-    db.prepare('DELETE FROM credit_card_statements WHERE id = ?').run(id)
-    refreshInstrumentStatements(db, toNumber(statement.instrument_id))
-    return { id }
-  })()
-}
-
-function listStatementMovements(db: Database.Database, statementId: number): Record<string, unknown>[] {
-  const statement = requireEntity(db, 'credit_card_statements', statementId)
-  return statementMovementRows(
-    db,
-    toNumber(statement.instrument_id),
-    String(statement.cut_off_date),
-  ).map(mapTransaction)
-}
-
-function applyTransferImpact(
-  db: Database.Database,
-  source: InstrumentRow,
-  destination: InstrumentRow,
-  amountCents: number,
-  direction: 1 | -1,
-): void {
-  source = getBalanceInstrument(db, source)
-  destination = getBalanceInstrument(db, destination)
-  if (source.type !== 'account' && source.type !== 'debit_card') {
-    throw new ValidationError(t('validation.aTransferMustComeFromAnAccountOr'))
-  }
-  const sourceAmount = toNumber(source.current_amount_cents) - amountCents * direction
-  db.prepare(`
-    UPDATE financial_instruments
-    SET current_amount_cents = ?, updated_at = datetime('now')
-    WHERE id = ?
-  `).run(sourceAmount, source.id)
-
-  if (destination.type === 'credit_card') {
-    const balance = Math.max(0, toNumber(destination.current_balance_cents) - amountCents * direction)
-    const limit = toNumber(destination.credit_limit_cents)
-    db.prepare(`
-      UPDATE financial_instruments
-      SET current_balance_cents = ?, available_credit_cents = MAX(? - ?, 0),
-          updated_at = datetime('now')
-      WHERE id = ?
-    `).run(balance, limit, balance, destination.id)
-  } else {
-    const destinationAmount = toNumber(destination.current_amount_cents) + amountCents * direction
-    db.prepare(`
-      UPDATE financial_instruments
-      SET current_amount_cents = ?, updated_at = datetime('now')
-      WHERE id = ?
-    `).run(destinationAmount, destination.id)
-  }
-}
-
-function validateTransfer(db: Database.Database, body: Input, transferId?: number): {
-  sourceId: number
-  destinationId: number
-  amountCents: number
-  currencyId: number
-  transferDate: string
-  type: string
-  statementId: number | null
-  loanId: number | null
-  description: string | null
-  notes: string | null
-} {
-  const sourceId = requiredInteger(body, 'sourceInstrumentId')
-  const destinationId = requiredInteger(body, 'destinationInstrumentId')
-  if (sourceId === destinationId) {
-    throw new ValidationError(t('validation.theSourceAndDestinationMustBeDifferent'))
-  }
-  const source = getInstrument(db, sourceId)
-  const destination = getInstrument(db, destinationId)
-  const sourceBalanceInstrument = getBalanceInstrument(db, source)
-  const destinationBalanceInstrument = getBalanceInstrument(db, destination)
-  if (sourceBalanceInstrument.id === destinationBalanceInstrument.id) {
-    throw new ValidationError(t('validation.theSourceAndDestinationReferToTheSame'))
-  }
-  if (source.type !== 'account' && source.type !== 'debit_card') {
-    throw new ValidationError(t('validation.theSourceMustBeAnAccountOrDebit'))
-  }
-  const type = requiredEnum(body, 'type', TRANSFER_TYPES)
-  if (type === 'card_payment' && destination.type !== 'credit_card') {
-    throw new ValidationError(t('validation.aCardPaymentMustGoToACredit'))
-  }
-  if (destination.type === 'credit_card' && type !== 'card_payment') {
-    throw new ValidationError(t('validation.transfersToACreditCardMustBeRecorded'))
-  }
-  const amountCents = moneyToCents(body.amount, 'amount')
-  if (type === 'card_payment') {
-    let payableBalance = toNumber(destination.current_balance_cents)
-    let sourceAvailable = toNumber(sourceBalanceInstrument.current_amount_cents)
-    if (transferId) {
-      const previous = requireEntity(db, 'transfers', transferId)
-      if (previous.type === 'card_payment') {
-        const previousAmount = toNumber(previous.amount_cents)
-        if (toNumber(previous.destination_instrument_id) === destinationId) {
-          payableBalance += previousAmount
-        }
-        const previousSource = getBalanceInstrument(
-          db,
-          getInstrument(db, toNumber(previous.source_instrument_id), false),
-        )
-        if (previousSource.id === sourceBalanceInstrument.id) {
-          sourceAvailable += previousAmount
-        }
-      }
-    }
-    if (amountCents > payableBalance) {
-      throw new ValidationError(t('validation.thePaymentCannotExceedTheCurrentCardBalance'))
-    }
-    if (amountCents > sourceAvailable) {
-      throw new ValidationError(t('validation.theSourceAccountHasInsufficientFundsForThis'))
-    }
-  }
-  const transferDate = requiredDate(body, 'transferDate')
-  const statementId = optionalInteger(body, 'statementId')
-  if (statementId !== null) {
-    const statement = requireEntity(db, 'credit_card_statements', statementId)
-    if (toNumber(statement.instrument_id) !== destinationId) {
-      throw new ValidationError(t('validation.theStatementDoesNotBelongToTheDestination'))
-    }
-  }
-  const loanId = optionalInteger(body, 'loanId')
-  if (loanId !== null) {
-    requireEntity(db, 'loans', loanId)
-  }
-  const currencyId = requiredInteger(body, 'currencyId')
-  if (
-    currencyId !== toNumber(sourceBalanceInstrument.currency_id)
-    || currencyId !== toNumber(destinationBalanceInstrument.currency_id)
-  ) {
-    throw new ValidationError(t('validation.transfersRequireInstrumentsInTheSameCurrency'))
-  }
-  if (type === 'loan_payment' && loanId === null) {
-    throw new ValidationError(t('validation.aLoanPaymentMustSpecifyTheAssociatedLoan'))
-  }
-  return {
-    sourceId,
-    destinationId,
-    amountCents,
-    currencyId,
-    transferDate,
-    type,
-    statementId,
-    loanId,
-    description: optionalString(body, 'description', 255),
-    notes: optionalString(body, 'notes', 2000),
-  }
-}
-
-function listTransfers(db: Database.Database, instrumentId?: number): Record<string, unknown>[] {
-  const rows = instrumentId
-    ? db.prepare(`${transferSelect('WHERE tr.source_instrument_id = ? OR tr.destination_instrument_id = ?')} ORDER BY tr.transfer_date DESC, tr.id DESC`)
-      .all(instrumentId, instrumentId)
-    : db.prepare(`${transferSelect()} ORDER BY tr.transfer_date DESC, tr.id DESC`).all()
-  return (rows as DbRow[]).map(mapTransfer)
-}
-
-function saveTransfer(db: Database.Database, body: Input, id?: number): Record<string, unknown> {
-  const operation = db.transaction(() => {
-    const input = validateTransfer(db, body, id)
-    const statementId = input.type === 'card_payment' ? null : input.statementId
-    const requestedStatementId = input.type === 'card_payment' ? input.statementId : null
-    let previousCardId: number | null = null
-    if (id) {
-      const previous = requireEntity(db, 'transfers', id)
-      if (previous.type === 'card_payment') {
-        previousCardId = toNumber(previous.destination_instrument_id)
-      }
-      db.prepare('DELETE FROM statement_payment_allocations WHERE transfer_id = ?').run(id)
-      applyTransferImpact(
-        db,
-        getInstrument(db, toNumber(previous.source_instrument_id), false),
-        getInstrument(db, toNumber(previous.destination_instrument_id), false),
-        toNumber(previous.amount_cents),
-        -1,
-      )
-      db.prepare(`
-        UPDATE transfers
-        SET source_instrument_id = ?, destination_instrument_id = ?, amount_cents = ?,
-            currency_id = ?, transfer_date = ?, type = ?, statement_id = ?, requested_statement_id = ?, loan_id = ?,
-            description = ?, notes = ?, updated_at = datetime('now')
-        WHERE id = ?
-      `).run(
-        input.sourceId, input.destinationId, input.amountCents, input.currencyId,
-        input.transferDate, input.type, statementId, requestedStatementId, input.loanId,
-        input.description, input.notes, id,
-      )
-    } else {
-      const result = db.prepare(`
-        INSERT INTO transfers (
-          source_instrument_id, destination_instrument_id, amount_cents, currency_id,
-          transfer_date, type, statement_id, requested_statement_id, loan_id, description, notes
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        input.sourceId, input.destinationId, input.amountCents, input.currencyId,
-        input.transferDate, input.type, statementId, requestedStatementId, input.loanId,
-        input.description, input.notes,
-      )
-      id = Number(result.lastInsertRowid)
-    }
-    applyTransferImpact(
-      db,
-      getInstrument(db, input.sourceId),
-      getInstrument(db, input.destinationId),
-      input.amountCents,
-      1,
-    )
-    if (input.type === 'card_payment') {
-      ensureAutomaticStatements(db)
-    } else if (previousCardId !== null) {
-      refreshInstrumentStatements(db, previousCardId)
-    }
-  })
-  operation()
-  return mapTransfer(asRow(db.prepare(transferSelect('WHERE tr.id = ?')).get(id)))
-}
-
-function deleteTransfer(db: Database.Database, id: number): { id: number } {
-  const operation = db.transaction(() => {
-    const row = requireEntity(db, 'transfers', id)
-    applyTransferImpact(
-      db,
-      getInstrument(db, toNumber(row.source_instrument_id), false),
-      getInstrument(db, toNumber(row.destination_instrument_id), false),
-      toNumber(row.amount_cents),
-      -1,
-    )
-    db.prepare('DELETE FROM transfers WHERE id = ?').run(id)
-    if (row.type === 'card_payment') {
-      refreshInstrumentStatements(db, toNumber(row.destination_instrument_id))
-    }
-  })
-  operation()
-  return { id }
 }
 
 function validateLoan(db: Database.Database, body: Input): {
