@@ -132,6 +132,14 @@ earmarked for goals because they are still in the accounts. Payroll deductions
 appear in the agenda without reducing the balance again. The forecast does
 not create movements or anticipate unscheduled spending.
 
+## Quick entry
+
+Use the sidebar button or press Ctrl+N (⌘N on macOS) to enter a movement
+from any section. The form opens on the amount field and remembers the last
+active instrument used during the session. Enter saves the movement and Esc
+closes the form. **Save and add another** keeps the instrument, type and date
+for the next entry. The shortcut leaves other open dialogs alone.
+
 ## Language
 
 Finanzas Lit opens in English by default. Use **Settings → Language** to switch to Español. The app saves the preference locally and reopens Settings in the selected language.

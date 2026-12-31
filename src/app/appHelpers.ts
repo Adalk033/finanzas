@@ -57,12 +57,15 @@ export type AppSection =
   | 'familyDashboard'
   | 'familyExpenses'
 
-const currentDate = new Date()
-const TODAY_ISO = [
-  currentDate.getFullYear(),
-  String(currentDate.getMonth() + 1).padStart(2, '0'),
-  String(currentDate.getDate()).padStart(2, '0'),
-].join('-')
+export function localDateInputValue(currentDate = new Date()): string {
+  return [
+    currentDate.getFullYear(),
+    String(currentDate.getMonth() + 1).padStart(2, '0'),
+    String(currentDate.getDate()).padStart(2, '0'),
+  ].join('-')
+}
+
+const TODAY_ISO = localDateInputValue()
 export const CURRENT_MONTH_ISO = TODAY_ISO.slice(0, 7)
 
 export const EMPTY_BANK_FORM: BankInput = {

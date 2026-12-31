@@ -1,3 +1,8 @@
+.app-sidebar__new {
+  width: 100%;
+  font-size: 13px;
+}
+
 .app-sidebar__search {
   display: grid;
   gap: var(--space-1);

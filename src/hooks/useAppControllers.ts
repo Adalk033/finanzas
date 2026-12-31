@@ -76,7 +76,7 @@ export function useAppControllers() {
     loadInstruments: instrumentsController.loadInstruments,
   })
 
-  const { activeSection, handleSectionChange, isSectionLoading } = useSectionDataLoader(hasConfig, {
+  const { activeSection, handleSectionChange, isSectionLoading, refreshActiveSection } = useSectionDataLoader(hasConfig, {
     loadCalendar: calendarController.loadCalendar,
     loadDashboard: dashboardController.loadDashboard,
     loadBanks: banksController.loadBanks,
@@ -100,6 +100,7 @@ export function useAppControllers() {
 
   return {
     hasConfig,
+    refreshActiveSection,
     activeSection,
     handleSectionChange,
     isSectionLoading,

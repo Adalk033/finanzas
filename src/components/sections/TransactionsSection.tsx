@@ -13,8 +13,6 @@ import type {
   Movement,
   MovementFilterType,
   TransactionFilters,
-  TransactionInput,
-  TransactionType,
   TransferInput,
 } from '../../types/domain'
 import { NumberInput } from '../NumberInput'
@@ -34,8 +32,6 @@ type TransactionsSectionProps = {
   hasConfig: boolean
   instruments: FinancialInstrument[]
   categories: Category[]
-  transactionForm: TransactionInput
-  editingTransactionId: number | null
   cardPaymentForm: TransferInput
   cardPaymentMessage: string
   cardPaymentError: string
@@ -43,13 +39,8 @@ type TransactionsSectionProps = {
   compatibleCardPaymentSources: FinancialInstrument[]
   selectedCardPaymentCardId: number
   selectedCardPaymentSourceId: number
-  selectedTransactionInstrumentId: number
-  selectedTransactionCategoryId: number | null
-  selectedTransactionInstrument: FinancialInstrument | null
-  transactionSubcategoryOptions: Category['subcategories']
   transactionFilters: TransactionFilters
   transactionSearch: string
-  excludeFromBalance: boolean
   transactions: Movement[]
   activeMsiTransactions: Transaction[]
   transactionPagination: {
@@ -61,20 +52,16 @@ type TransactionsSectionProps = {
   isTransactionsLoading: boolean
   transactionError: string
   transactionMessage: string
-  onTransactionFormChange: (nextForm: TransactionInput) => void
   onCardPaymentFormChange: (nextForm: TransferInput) => void
   onCardPaymentDestinationChange: (cardId: number) => void
   onCardPaymentSubmit: (event: SyntheticEvent<HTMLFormElement>) => void
   onResetCardPayment: () => void
-  onTransactionTypeChange: (nextType: TransactionType) => void
-  onTransactionSubmit: (event: SyntheticEvent<HTMLFormElement>) => Promise<boolean>
+  onNewTransaction: () => void
   onTransactionEdit: (transaction: Transaction) => void
   onTransactionDelete: (transactionId: number) => void
   onDuplicateTransactionToFamily: (transaction: Transaction) => Promise<void>
-  onResetTransactionForm: () => void
   onApplyFilters: (filters: TransactionFilters) => Promise<boolean>
   onSearchChange: (search: string) => void
-  onExcludeFromBalanceChange: (nextValue: boolean) => void
   onPageChange: (page: number) => void
   onReload: () => void
 }
@@ -83,8 +70,6 @@ export function TransactionsSection({
   hasConfig,
   instruments,
   categories,
-  transactionForm,
-  editingTransactionId,
   cardPaymentForm,
   cardPaymentMessage,
   cardPaymentError,
@@ -92,42 +77,31 @@ export function TransactionsSection({
   compatibleCardPaymentSources,
   selectedCardPaymentCardId,
   selectedCardPaymentSourceId,
-  selectedTransactionInstrumentId,
-  selectedTransactionCategoryId,
-  selectedTransactionInstrument,
-  transactionSubcategoryOptions,
   transactionFilters,
   transactionSearch,
-  excludeFromBalance,
   transactions,
   activeMsiTransactions,
   transactionPagination,
   isTransactionsLoading,
   transactionError,
   transactionMessage,
-  onTransactionFormChange,
   onCardPaymentFormChange,
   onCardPaymentDestinationChange,
   onCardPaymentSubmit,
   onResetCardPayment,
-  onTransactionTypeChange,
-  onTransactionSubmit,
+  onNewTransaction,
   onTransactionEdit,
   onTransactionDelete,
   onDuplicateTransactionToFamily,
-  onResetTransactionForm,
   onApplyFilters,
   onSearchChange,
-  onExcludeFromBalanceChange,
   onPageChange,
   onReload,
 }: TransactionsSectionProps) {
   const [selectedMovement, setSelectedMovement] = useState<Movement | null>(null)
   const [duplicatingTransactionId, setDuplicatingTransactionId] = useState<number | null>(null)
-  const [isTransactionFormOpen, setIsTransactionFormOpen] = useState(editingTransactionId !== null)
   const [isCardPaymentFormOpen, setIsCardPaymentFormOpen] = useState(false)
   const [filterDraft, setFilterDraft] = useState<TransactionFilters | null>(null)
-  const isTransactionFormVisible = isTransactionFormOpen || editingTransactionId !== null
   const { fromDate, toDate, types = [], categoryIds = [], instrumentIds = [], search, autoAdjustmentsOnly } = transactionFilters
   const removeFilter = (changes: Partial<TransactionFilters>): void => {
     void onApplyFilters({ ...transactionFilters, search: transactionSearch, ...changes })
@@ -170,19 +144,6 @@ export function TransactionsSection({
     transactionPagination.total,
   )
 
-  const handleCancelTransactionForm = (): void => {
-    onResetTransactionForm()
-    setIsTransactionFormOpen(false)
-  }
-
-  const handleTransactionFormSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
-    void onTransactionSubmit(event).then((wasSaved) => {
-      if (wasSaved) {
-        setIsTransactionFormOpen(false)
-      }
-    })
-  }
-
   return (
     <section className="card">
       <header className="card__header">
@@ -191,15 +152,9 @@ export function TransactionsSection({
       </header>
 
       <div className="section-toolbar">
-        <ActionButton className="button button--primary" type="button" onClick={() => {
-          if (editingTransactionId !== null) {
-            handleCancelTransactionForm()
-            return
-          }
-          setIsTransactionFormOpen((value) => !value)
-        }}
-          icon={isTransactionFormVisible ? 'close' : 'plus'}
-          label={isTransactionFormVisible ? t('common.hideForm') : t('common.newTransaction')}
+        <ActionButton className="button button--primary" type="button" onClick={onNewTransaction}
+          icon="plus"
+          label={t('common.newTransaction')}
         />
         <ActionButton className="button button--secondary" type="button" onClick={() => setIsCardPaymentFormOpen((value) => !value)}
           icon={isCardPaymentFormOpen ? 'close' : 'payment'}
@@ -314,226 +269,6 @@ export function TransactionsSection({
 
           {cardPaymentError ? <p className="message message--error">{cardPaymentError}</p> : null}
           {cardPaymentMessage ? <p className="message message--success">{cardPaymentMessage}</p> : null}
-        </FormModal>
-      ) : null}
-
-      {isTransactionFormVisible ? (
-        <FormModal title={editingTransactionId === null ? t('common.newTransaction') : t('common.editTransaction')} onClose={handleCancelTransactionForm} error={transactionError} message={transactionMessage}>
-          <header className="mini-card__header form-modal__intro">
-            <p className="mini-card__subtitle">{t('transactions.enterTheBasicDetailsFirstCardOptionsAppear')}</p>
-          </header>
-
-          <div className="section-panel">
-            <form className="transaction-form" onSubmit={handleTransactionFormSubmit}>
-              <fieldset className="transaction-form__group">
-                <legend className="transaction-form__legend">{t('common.transactionDetails')}</legend>
-                <div className="transaction-form__fields">
-                  <div className="transaction-form__field">
-                    <label className="transaction-form__label" htmlFor="transactionInstrument">
-                      {t('field.instrument')}{' '}<span className="transaction-form__required" aria-hidden="true">*</span>
-                    </label>
-                    <select
-                      id="transactionInstrument"
-                      className="form-grid__input"
-                      value={selectedTransactionInstrumentId}
-                      onChange={(event) => {
-                        onTransactionFormChange({ ...transactionForm, instrumentId: Number(event.target.value) })
-                      }}
-                      required
-                    >
-                      <option value={0}>{t('common.selectAnInstrument')}</option>
-                      {instruments.filter((instrument) => instrument.isActive).map((instrument) => (
-                        <option key={instrument.id} value={instrument.id}>{instrument.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="transaction-form__field">
-                    <label className="transaction-form__label" htmlFor="transactionType">{t('field.type')}</label>
-                    <select
-                      id="transactionType"
-                      className="form-grid__input"
-                      value={transactionForm.type}
-                      onChange={(event) => onTransactionTypeChange(event.target.value as TransactionType)}
-                    >
-                      <option value="expense">{t('common.expense')}</option>
-                      <option value="income">{t('common.income')}</option>
-                    </select>
-                  </div>
-
-                  <div className="transaction-form__field transaction-form__field--amount">
-                    <label className="transaction-form__label" htmlFor="transactionAmount">
-                      {t('field.amount')}{' '}<span className="transaction-form__required" aria-hidden="true">*</span>
-                    </label>
-                    <NumberInput
-                      id="transactionAmount"
-                      className="form-grid__input"
-                      inputMode="decimal"
-                      min={0.01}
-                      step="0.01"
-                      value={transactionForm.amount}
-                      emptyValue={0}
-                      onValueChange={(amount) => onTransactionFormChange({ ...transactionForm, amount })}
-                      required
-                    />
-                  </div>
-
-                  <div className="transaction-form__field">
-                    <label className="transaction-form__label" htmlFor="transactionDate">
-                      {t('common.date')}{' '}<span className="transaction-form__required" aria-hidden="true">*</span>
-                    </label>
-                    <input
-                      id="transactionDate"
-                      className="form-grid__input"
-                      type="date"
-                      value={transactionForm.transactionDate}
-                      onChange={(event) => onTransactionFormChange({ ...transactionForm, transactionDate: event.target.value })}
-                      required
-                    />
-                  </div>
-                </div>
-              </fieldset>
-
-              <fieldset className="transaction-form__group">
-                <legend className="transaction-form__legend">{t('common.classificationAndDetails')}</legend>
-                <div className="transaction-form__fields">
-                  <div className="transaction-form__field">
-                    <label className="transaction-form__label" htmlFor="transactionCategory">{t('common.category')}</label>
-                    <select
-                      id="transactionCategory"
-                      className="form-grid__input"
-                      value={selectedTransactionCategoryId ?? ''}
-                      onChange={(event) => {
-                        const nextCategoryId = event.target.value ? Number(event.target.value) : null
-                        onTransactionFormChange({ ...transactionForm, categoryId: nextCategoryId, subcategoryId: null })
-                      }}
-                    >
-                      <option value="">{t('common.noCategory')}</option>
-                      {categories.filter((category) => (
-                        category.isActive
-                        && (category.type === transactionForm.type || category.type === 'both')
-                      )).map((category) => (
-                        <option key={category.id} value={category.id}>{category.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="transaction-form__field">
-                    <label className="transaction-form__label" htmlFor="transactionSubcategory">{t('common.subcategory')}</label>
-                    <select
-                      id="transactionSubcategory"
-                      className="form-grid__input"
-                      value={transactionForm.subcategoryId ?? ''}
-                      onChange={(event) => {
-                        const nextSubcategoryId = event.target.value ? Number(event.target.value) : null
-                        onTransactionFormChange({ ...transactionForm, subcategoryId: nextSubcategoryId })
-                      }}
-                      disabled={transactionSubcategoryOptions.length === 0}
-                    >
-                      <option value="">{t('common.noSubcategory')}</option>
-                      {transactionSubcategoryOptions.filter((subcategory) => subcategory.isActive).map((subcategory) => (
-                        <option key={subcategory.id} value={subcategory.id}>{subcategory.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="transaction-form__field transaction-form__field--wide">
-                    <label className="transaction-form__label" htmlFor="transactionDescription">{t('common.description')}</label>
-                    <input
-                      id="transactionDescription"
-                      className="form-grid__input"
-                      type="text"
-                      value={transactionForm.description}
-                      onChange={(event) => onTransactionFormChange({ ...transactionForm, description: event.target.value })}
-                      placeholder={t('common.groceriesPayrollEtc')}
-                    />
-                  </div>
-
-                  <div className="transaction-form__field transaction-form__field--wide">
-                    <label className="transaction-form__label" htmlFor="transactionNotes">{t('field.notes')}</label>
-                    <textarea
-                      id="transactionNotes"
-                      className="form-grid__input"
-                      value={transactionForm.notes}
-                      onChange={(event) => onTransactionFormChange({ ...transactionForm, notes: event.target.value })}
-                      placeholder={t('common.optional')}
-                      rows={3}
-                    />
-                  </div>
-                </div>
-              </fieldset>
-
-              {transactionForm.type === 'expense' && selectedTransactionInstrument?.type === 'credit_card' ? (
-                <fieldset className="transaction-form__group">
-                  <legend className="transaction-form__legend">{t('common.cardOptions')}</legend>
-                  <div className="transaction-form__fields">
-                    <label className="transaction-form__checkbox" htmlFor="excludeFromBalance">
-                      <input
-                        id="excludeFromBalance"
-                        type="checkbox"
-                        checked={excludeFromBalance}
-                        onChange={(event) => onExcludeFromBalanceChange(event.target.checked)}
-                      />
-                      <span>
-                        <strong>{t('common.doNotAffectCurrentBalance')}</strong>
-                        <small>{t('transactions.useThisOnlyForAHistoricalExpenseAlready')}</small>
-                      </span>
-                    </label>
-
-                    <div className="transaction-form__field">
-                      <label className="transaction-form__label" htmlFor="transactionIsMsi">{t('transactions.isThisAnInterestFreeInstallmentPurchase')}</label>
-                      <select
-                        id="transactionIsMsi"
-                        className="form-grid__input"
-                        value={transactionForm.isMsi ? 'yes' : 'no'}
-                        onChange={(event) => {
-                          const enabled = event.target.value === 'yes'
-                          onTransactionFormChange({
-                            ...transactionForm,
-                            isMsi: enabled,
-                            msiMonths: enabled ? (transactionForm.msiMonths ?? 2) : null,
-                          })
-                        }}
-                      >
-                        <option value="no">{t('common.no')}</option>
-                        <option value="yes">{t('common.yes')}</option>
-                      </select>
-                    </div>
-
-                    {transactionForm.isMsi ? (
-                      <div className="transaction-form__field">
-                        <label className="transaction-form__label" htmlFor="transactionMsiMonths">{t('creditCards.interestFreeTermMonthsAtLeast2')}</label>
-                        <NumberInput
-                          id="transactionMsiMonths"
-                          className="form-grid__input"
-                          min={2}
-                          step={1}
-                          value={transactionForm.msiMonths}
-                          emptyValue={null}
-                          onValueChange={(msiMonths) => onTransactionFormChange({ ...transactionForm, msiMonths })}
-                          required
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                </fieldset>
-              ) : null}
-
-              <div className="transaction-form__actions">
-                <ActionButton className="button button--primary" type="submit" disabled={!hasConfig || instruments.length === 0}
-                  icon="save"
-                  label={editingTransactionId === null ? t('common.createTransaction') : t('common.saveChanges')}
-                />
-                {editingTransactionId === null ? (
-                  <ActionButton iconOnly className="button button--secondary" type="button" onClick={onResetTransactionForm} icon="reset" label={t('common.clear')} />
-                ) : null}
-                <ActionButton iconOnly className="button button--secondary" type="button" onClick={handleCancelTransactionForm}
-                  icon="close"
-                  label={editingTransactionId === null ? t('common.cancel') : t('common.cancelEditing')}
-                />
-              </div>
-            </form>
-          </div>
         </FormModal>
       ) : null}
 

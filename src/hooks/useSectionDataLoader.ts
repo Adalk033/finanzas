@@ -123,11 +123,12 @@ export function useSectionDataLoader(hasConfig: boolean, loaders: SectionLoaders
     },
   }
 
-  const refreshAfterMaintenance = useEffectEvent(() => {
+  const refreshActiveSection = () => {
     if (!hasConfig) return
     void sectionHandlers[activeSection]()
     if (activeSection !== 'reminders') void loaders.loadReminders()
-  })
+  }
+  const refreshAfterMaintenance = useEffectEvent(refreshActiveSection)
 
   useEffect(() => {
     return window.localDatabase?.onDailyMaintenance(() => refreshAfterMaintenance())
@@ -148,6 +149,7 @@ export function useSectionDataLoader(hasConfig: boolean, loaders: SectionLoaders
 
   return {
     activeSection,
+    refreshActiveSection,
     handleSectionChange,
     isSectionLoading,
   }

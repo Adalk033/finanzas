@@ -480,6 +480,20 @@ input[type='month']::-webkit-calendar-picker-indicator {
   font-size: 14px;
 }
 
+.app-shell__confirmation {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 10;
+  pointer-events: none;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-positive-border);
+  border-radius: var(--radius-card);
+  color: var(--color-positive);
+  background: var(--color-bg-panel);
+  box-shadow: var(--shadow-card);
+}
+
 .message--success {
   color: var(--color-success);
 }
