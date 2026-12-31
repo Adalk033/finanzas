@@ -1,11 +1,11 @@
 import type Database from 'better-sqlite3'
 import { getLocale, t } from '../src/i18n/catalog.js'
 import type { ApiResponse } from '../src/types/config.js'
-import { SIDEBAR_GROUP_IDS, type SidebarPreferences } from '../src/types/navigation.js'
-import { reminderText, simulationMessagesForDisplay } from './generated-messages.js'
+import { simulationMessagesForDisplay } from './generated-messages.js'
 import { getDatabase } from './local-db.js'
 import { getInstrument } from './services/balances.js'
 import { deleteBank, listBanks, saveBank } from './services/banks.js'
+import { deleteBudget, listBudgets, saveBudget } from './services/budgets.js'
 import {
   deleteCategory,
   deleteSubcategory,
@@ -13,21 +13,25 @@ import {
   listSubcategories,
   saveCategory,
   saveSubcategory,
-  validateCategoryLinks,
 } from './services/categories.js'
 import { databaseInfo } from './services/database-info.js'
 import {
   type DbRow,
   asRow,
-  fromCents,
   requireEntity,
-  sqlPlaceholders,
   toBoolean,
   toNullableNumber,
   toNumber,
 } from './services/database-rows.js'
 import { addDays, addMonths, nextMonthlyDateOnOrAfter, todayIso } from './services/dates.js'
 import { NotFoundError, ValidationError, safeError } from './services/errors.js'
+import {
+  deleteFamilyExpense,
+  duplicateTransactionToFamily,
+  getFamilyDashboard,
+  listFamilyExpenses,
+  saveFamilyExpense,
+} from './services/family-expenses.js'
 import {
   deleteFixedExpense,
   deleteFixedExpensePayment,
@@ -55,12 +59,30 @@ import {
 } from './services/loans.js'
 import { calculateMsiMonthlyAmountCents } from './services/msi.js'
 import {
+  DASHBOARD_EXPENSE_PERIODS,
+  DASHBOARD_EXPENSE_PERIOD_DEFAULT,
+  getDashboardBalanceEvolutionPeriod,
+  getDashboardPreferences,
+  getSidebarPreferences,
+  saveDashboardPreferences,
+  saveSidebarPreference,
+} from './services/preferences.js'
+import {
   deleteRecurringIncome,
   listRecurringIncomes,
   nextRecurringIncomeDate,
   processDueRecurringIncomes,
   saveRecurringIncome,
 } from './services/recurring-incomes.js'
+import {
+  deleteDismissedReminders,
+  deletePendingReminders,
+  deleteReminder,
+  dismissAllReminders,
+  ensureAutomaticReminders,
+  listReminders,
+  saveReminder,
+} from './services/reminders.js'
 import { deleteSavingsGoal, listSavingsGoals, saveSavingsGoal } from './services/savings-goals.js'
 import {
   deleteStatement,
@@ -79,24 +101,19 @@ import { deleteTransaction, listTransactions, saveTransaction } from './services
 import { deleteTransfer, listTransfers, saveTransfer } from './services/transfers.js'
 import {
   type Input,
-  filterChoices,
-  integerFilterChoices,
   moneyToCents,
   optionalDate,
   optionalInteger,
   optionalRate,
   optionalString,
   parseBody,
-  requiredBoolean,
-  requiredDate,
   requiredEnum,
-  requiredInteger,
-  requiredMonth,
   requiredString,
 } from './services/validation.js'
 
 export { getLocalDatabaseInfo } from './services/database-info.js'
 export { todayIso } from './services/dates.js'
+export { getDueReminderNotifications } from './services/reminders.js'
 export { exportTransactionsCsv, importTransactionsCsv } from './services/transaction-csv.js'
 
 export type LocalRequestPayload = {
@@ -106,325 +123,9 @@ export type LocalRequestPayload = {
 }
 
 const SIMULATION_TYPES = new Set(['direct_purchase', 'msi', 'loan'])
-const REMINDER_TYPES = new Set(['payment', 'cutoff', 'subscription', 'loan', 'custom'])
 const LEGACY_MSI_MONTHS = [3, 6, 9, 12, 18, 24]
-const DASHBOARD_EXPENSE_PERIODS = new Set(['current_month', 'previous_month', 'last_3_months', 'last_year'])
-const DASHBOARD_EXPENSE_PERIOD_DEFAULT = 'current_month'
-const DASHBOARD_BALANCE_EVOLUTION_PERIODS = new Set(['one_month', 'three_months', 'six_months'])
-const DASHBOARD_BALANCE_EVOLUTION_PERIOD_DEFAULT = 'one_month'
 const MULTIPLE_FILTER_ROUTES = new Set(['/transactions', '/family-expenses', '/budgets'])
 const MAX_FILTER_ROUTE_LENGTH = 24_576
-
-function mapFamilyExpense(row: DbRow): Record<string, unknown> {
-  return {
-    id: toNumber(row.id),
-    categoryId: toNullableNumber(row.category_id),
-    categoryName: row.category_name ?? null,
-    subcategoryId: toNullableNumber(row.subcategory_id),
-    subcategoryName: row.subcategory_name ?? null,
-    currencyId: toNumber(row.currency_id),
-    amount: fromCents(row.amount_cents),
-    description: row.description,
-    expenseDate: row.expense_date,
-    notes: row.notes ?? null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }
-}
-
-function mapReminder(row: DbRow): Record<string, unknown> {
-  const isAutomatic = toBoolean(row.is_automatic)
-  return {
-    id: toNumber(row.id),
-    ...reminderText(isAutomatic, row.reference_type, String(row.title), row.description == null ? null : String(row.description)),
-    reminderDate: row.reminder_date,
-    type: row.type,
-    referenceId: toNullableNumber(row.reference_id),
-    referenceType: row.reference_type ?? null,
-    isRead: toBoolean(row.is_read),
-    isDismissed: toBoolean(row.is_dismissed),
-    isAutomatic,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }
-}
-
-function duplicateTransactionToFamily(db: Database.Database, id: number): Record<string, unknown> {
-  return db.transaction(() => {
-    const row = requireEntity(db, 'transactions', id)
-    if (row.type !== 'expense' || row.source_type != null) {
-      throw new ValidationError(t('validation.onlyManualExpensesCanBeCopiedToFamily'))
-    }
-    if (toNumber(row.currency_id) !== 1) {
-      throw new ValidationError(t('validation.familyExpensesMustBeInMxn'))
-    }
-    const expense = saveFamilyExpense(db, {
-      categoryId: row.category_id,
-      subcategoryId: row.subcategory_id,
-      amount: fromCents(row.amount_cents),
-      description: row.description || t('generated.expenseCopiedFromTransactions'),
-      expenseDate: row.transaction_date,
-      notes: row.notes,
-    })
-    return expense
-  })()
-}
-
-function familyExpenseSelect(where = ''): string {
-  return `
-    SELECT fe.*, c.name AS category_name, s.name AS subcategory_name
-    FROM family_expenses fe
-    LEFT JOIN categories c ON c.id = fe.category_id
-    LEFT JOIN subcategories s ON s.id = fe.subcategory_id
-    ${where}
-  `
-}
-
-function validateFamilyExpense(db: Database.Database, body: Input): {
-  categoryId: number | null
-  subcategoryId: number | null
-  amountCents: number
-  description: string
-  expenseDate: string
-  notes: string | null
-} {
-  const categoryId = optionalInteger(body, 'categoryId')
-  const subcategoryId = optionalInteger(body, 'subcategoryId')
-  validateCategoryLinks(db, categoryId, subcategoryId)
-  if (categoryId !== null) {
-    const category = db.prepare('SELECT type FROM categories WHERE id = ?').get(categoryId) as { type: string }
-    if (category.type !== 'expense' && category.type !== 'both') {
-      throw new ValidationError(t('validation.theSelectedCategoryIsNotAnExpenseCategory'))
-    }
-  }
-  return {
-    categoryId,
-    subcategoryId,
-    amountCents: moneyToCents(body.amount, 'amount'),
-    description: requiredString(body, 'description', 255),
-    expenseDate: requiredDate(body, 'expenseDate'),
-    notes: optionalString(body, 'notes', 2000),
-  }
-}
-
-function listFamilyExpenses(db: Database.Database, url: URL): Record<string, unknown>[] {
-  const selectedMonths = filterChoices(url, 'month', requiredMonth)
-  const months = selectedMonths.length ? selectedMonths : [todayIso().slice(0, 7)]
-  const categoryIds = integerFilterChoices(url, 'category_id')
-  const search = url.searchParams.get('search')?.trim()
-  const clauses = [`(${months.map(() => 'fe.expense_date BETWEEN ? AND ?').join(' OR ')})`]
-  const params: unknown[] = months.flatMap((month) => {
-    const start = `${month}-01`
-    const end = new Date(`${start}T00:00:00Z`)
-    end.setUTCMonth(end.getUTCMonth() + 1, 0)
-    return [start, end.toISOString().slice(0, 10)]
-  })
-  if (categoryIds.length) {
-    clauses.push(`fe.category_id IN (${sqlPlaceholders(categoryIds)})`)
-    params.push(...categoryIds)
-  }
-  if (search) {
-    if (search.length > 100) throw new ValidationError(t('validation.searchTermsCannotExceed100Characters'))
-    clauses.push('(fe.description LIKE ? OR fe.notes LIKE ?)')
-    params.push(`%${search}%`, `%${search}%`)
-  }
-  const where = `WHERE ${clauses.join(' AND ')}`
-  return (db.prepare(`${familyExpenseSelect(where)} ORDER BY fe.expense_date DESC, fe.id DESC`).all(...params) as DbRow[])
-    .map(mapFamilyExpense)
-}
-
-function saveFamilyExpense(db: Database.Database, body: Input, id?: number): Record<string, unknown> {
-  const input = validateFamilyExpense(db, body)
-  const operation = db.transaction(() => {
-    if (id) {
-      requireEntity(db, 'family_expenses', id)
-      db.prepare(`
-        UPDATE family_expenses
-        SET category_id = ?, subcategory_id = ?, amount_cents = ?, description = ?,
-            expense_date = ?, notes = ?, updated_at = datetime('now')
-        WHERE id = ?
-      `).run(
-        input.categoryId, input.subcategoryId, input.amountCents, input.description,
-        input.expenseDate, input.notes, id,
-      )
-    } else {
-      const result = db.prepare(`
-        INSERT INTO family_expenses (
-          category_id, subcategory_id, currency_id, amount_cents, description, expense_date, notes
-        ) VALUES (?, ?, 1, ?, ?, ?, ?)
-      `).run(
-        input.categoryId, input.subcategoryId, input.amountCents, input.description,
-        input.expenseDate, input.notes,
-      )
-      id = Number(result.lastInsertRowid)
-    }
-  })
-  operation()
-  return mapFamilyExpense(asRow(db.prepare(familyExpenseSelect('WHERE fe.id = ?')).get(id)))
-}
-
-function deleteFamilyExpense(db: Database.Database, id: number): { id: number } {
-  requireEntity(db, 'family_expenses', id)
-  db.prepare('DELETE FROM family_expenses WHERE id = ?').run(id)
-  return { id }
-}
-
-function getFamilyDashboard(db: Database.Database, month: string): Record<string, unknown> {
-  const start = `${requiredMonth(month)}-01`
-  const end = addMonths(start, 1)
-  const summary = db.prepare(`
-    SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS expense_count
-    FROM family_expenses
-    WHERE expense_date >= ? AND expense_date < ?
-  `).get(start, end) as { total: number; expense_count: number }
-  const categories = db.prepare(`
-    SELECT c.name AS category, SUM(fe.amount_cents) AS total
-    FROM family_expenses fe
-    LEFT JOIN categories c ON c.id = fe.category_id
-    WHERE fe.expense_date >= ? AND fe.expense_date < ?
-    GROUP BY c.name
-    ORDER BY total DESC
-  `).all(start, end) as Array<{ category: string | null; total: number }>
-  const monthlyTrend = Array.from({ length: 6 }, (_, index) => {
-    const trendStart = addMonths(start, index - 5)
-    const date = new Date(`${trendStart}T00:00:00Z`)
-    const label = new Intl.DateTimeFormat(getLocale(), {
-      month: 'short',
-      year: '2-digit',
-      timeZone: 'UTC',
-    }).format(date)
-    const row = db.prepare(`
-      SELECT COALESCE(SUM(amount_cents), 0) AS total
-      FROM family_expenses
-      WHERE expense_date >= ? AND expense_date < ?
-    `).get(trendStart, addMonths(trendStart, 1)) as { total: number }
-    return { month: label, total: toNumber(row.total) / 100 }
-  })
-  const total = toNumber(summary.total) / 100
-  const expenseCount = toNumber(summary.expense_count)
-  return {
-    month,
-    summary: {
-      total,
-      expenseCount,
-      averageExpense: expenseCount > 0 ? Math.round(toNumber(summary.total) / expenseCount) / 100 : 0,
-    },
-    expensesByCategory: categories.map((row) => ({ category: row.category ?? t('common.noCategory'), total: toNumber(row.total) / 100 })),
-    monthlyTrend,
-  }
-}
-
-function budgetSpent(db: Database.Database, categoryId: number | null, month: number, year: number): number {
-  const start = `${year}-${String(month).padStart(2, '0')}-01`
-  const end = addMonths(start, 1)
-  const row = categoryId === null
-    ? db.prepare(`
-        SELECT COALESCE(SUM(amount_cents), 0) AS total FROM transactions
-        WHERE type = 'expense' AND transaction_date >= ? AND transaction_date < ?
-          AND COALESCE(source_type, '') NOT IN ('reconciliation', 'opening_balance')
-      `).get(start, end)
-    : db.prepare(`
-        SELECT COALESCE(SUM(amount_cents), 0) AS total FROM transactions
-        WHERE type = 'expense' AND category_id = ? AND transaction_date >= ? AND transaction_date < ?
-          AND COALESCE(source_type, '') NOT IN ('reconciliation', 'opening_balance')
-      `).get(categoryId, start, end)
-  return toNumber(asRow(row).total)
-}
-
-function mapBudget(db: Database.Database, row: DbRow): Record<string, unknown> {
-  const amountCents = toNumber(row.amount_cents)
-  const spentCents = budgetSpent(
-    db,
-    toNullableNumber(row.category_id),
-    toNumber(row.month),
-    toNumber(row.year),
-  )
-  const progress = amountCents > 0 ? Math.round((spentCents / amountCents) * 10_000) / 100 : 0
-  return {
-    id: toNumber(row.id),
-    categoryId: toNullableNumber(row.category_id),
-    categoryName: row.category_name ?? null,
-    currencyId: toNumber(row.currency_id),
-    amount: fromCents(amountCents),
-    month: toNumber(row.month),
-    year: toNumber(row.year),
-    notes: row.notes ?? null,
-    spentAmount: fromCents(spentCents),
-    progressPercent: progress,
-    status: progress >= 100 ? 'exceeded' : progress >= 80 ? 'warning' : 'under',
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }
-}
-
-function listBudgets(db: Database.Database, url: URL): Record<string, unknown>[] {
-  const clauses: string[] = []
-  const params: number[] = []
-  const months = integerFilterChoices(url, 'month', 1, 12)
-  const years = integerFilterChoices(url, 'year', 2000, 2200)
-  if (months.length) {
-    clauses.push(`b.month IN (${sqlPlaceholders(months)})`)
-    params.push(...months)
-  }
-  if (years.length) {
-    clauses.push(`b.year IN (${sqlPlaceholders(years)})`)
-    params.push(...years)
-  }
-  const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
-  const rows = db.prepare(`
-    SELECT b.*, c.name AS category_name
-    FROM budgets b LEFT JOIN categories c ON c.id = b.category_id
-    ${where}
-    ORDER BY b.year DESC, b.month DESC, c.name
-  `).all(...params) as DbRow[]
-  return rows.map((row) => mapBudget(db, row))
-}
-
-function saveBudget(db: Database.Database, body: Input, id?: number): Record<string, unknown> {
-  const categoryId = optionalInteger(body, 'categoryId')
-  if (categoryId !== null) {
-    validateCategoryLinks(db, categoryId, null)
-    const category = requireEntity(db, 'categories', categoryId)
-    if (category.type !== 'expense' && category.type !== 'both') {
-      throw new ValidationError(t('validation.aBudgetRequiresAnExpenseCategory'))
-    }
-  }
-  const currencyId = requiredInteger(body, 'currencyId')
-  if (!db.prepare('SELECT id FROM currencies WHERE id = ?').get(currencyId)) {
-    throw new ValidationError(t('validation.theSelectedCurrencyDoesNotExist'))
-  }
-  const amountCents = moneyToCents(body.amount, 'amount')
-  const month = requiredInteger(body, 'month', 1, 12)
-  const year = requiredInteger(body, 'year', 2000, 2200)
-  const notes = optionalString(body, 'notes', 2000)
-  if (id) {
-    requireEntity(db, 'budgets', id)
-    db.prepare(`
-      UPDATE budgets
-      SET category_id = ?, currency_id = ?, amount_cents = ?, month = ?, year = ?,
-          notes = ?, updated_at = datetime('now')
-      WHERE id = ?
-    `).run(categoryId, currencyId, amountCents, month, year, notes, id)
-  } else {
-    const result = db.prepare(`
-      INSERT INTO budgets (category_id, currency_id, amount_cents, month, year, notes)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(categoryId, currencyId, amountCents, month, year, notes)
-    id = Number(result.lastInsertRowid)
-  }
-  const row = asRow(db.prepare(`
-    SELECT b.*, c.name AS category_name
-    FROM budgets b LEFT JOIN categories c ON c.id = b.category_id
-    WHERE b.id = ?
-  `).get(id))
-  return mapBudget(db, row)
-}
-
-function deleteBudget(db: Database.Database, id: number): { id: number } {
-  requireEntity(db, 'budgets', id)
-  db.prepare('DELETE FROM budgets WHERE id = ?').run(id)
-  return { id }
-}
 
 function mapSimulation(row: DbRow): Record<string, unknown> {
   const snapshot = JSON.parse(String(row.snapshot_json)) as Record<string, unknown>
@@ -630,161 +331,6 @@ function deleteSimulation(db: Database.Database, id: number): { id: number } {
   return { id }
 }
 
-function listReminders(db: Database.Database, pendingOnly: boolean): Record<string, unknown>[] {
-  const where = pendingOnly ? 'WHERE is_read = 0 AND is_dismissed = 0' : ''
-  return (db.prepare(`
-    SELECT * FROM reminders ${where}
-    ORDER BY is_dismissed, is_read, reminder_date, id
-  `).all() as DbRow[]).map(mapReminder)
-}
-
-function saveReminder(db: Database.Database, body: Input, id?: number): Record<string, unknown> {
-  const title = requiredString(body, 'title', 200)
-  const description = optionalString(body, 'description', 2000)
-  const reminderDate = requiredDate(body, 'reminderDate')
-  const type = requiredEnum(body, 'type', REMINDER_TYPES)
-  const referenceId = optionalInteger(body, 'referenceId')
-  const referenceType = optionalString(body, 'referenceType', 30)
-  const isRead = requiredBoolean(body, 'isRead', false)
-  const isDismissed = requiredBoolean(body, 'isDismissed', false)
-  if (id) {
-    const previous = requireEntity(db, 'reminders', id)
-    const previousTitle = String(previous.title)
-    const previousDescription = previous.description == null ? null : String(previous.description)
-    const shown = reminderText(toBoolean(previous.is_automatic), previous.reference_type, previousTitle, previousDescription)
-    db.prepare(`
-      UPDATE reminders
-      SET title = ?, description = ?, reminder_date = ?, type = ?, reference_id = ?,
-          reference_type = ?, is_read = ?, is_dismissed = ?, updated_at = datetime('now')
-      WHERE id = ?
-    `).run(
-      title === shown.title ? previousTitle : title,
-      description === shown.description ? previousDescription : description,
-      reminderDate, type, referenceId, referenceType, Number(isRead), Number(isDismissed), id,
-    )
-  } else {
-    const result = db.prepare(`
-      INSERT INTO reminders (
-        title, description, reminder_date, type, reference_id, reference_type,
-        is_read, is_dismissed
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      title, description, reminderDate, type, referenceId, referenceType,
-      Number(isRead), Number(isDismissed),
-    )
-    id = Number(result.lastInsertRowid)
-  }
-  return mapReminder(asRow(db.prepare('SELECT * FROM reminders WHERE id = ?').get(id)))
-}
-
-function deleteReminder(db: Database.Database, id: number): { id: number } {
-  requireEntity(db, 'reminders', id)
-  db.prepare('DELETE FROM reminders WHERE id = ?').run(id)
-  return { id }
-}
-
-function deletePendingReminders(db: Database.Database): { deletedCount: number; dismissedCount: number } {
-  const operation = db.transaction(() => {
-    const dismissed = db.prepare(`
-      UPDATE reminders
-      SET is_dismissed = 1, updated_at = datetime('now')
-      WHERE is_read = 0 AND is_dismissed = 0 AND is_automatic = 1
-    `).run()
-    const deleted = db.prepare(`
-      DELETE FROM reminders
-      WHERE is_read = 0 AND is_dismissed = 0
-    `).run()
-    return { deletedCount: deleted.changes, dismissedCount: dismissed.changes }
-  })
-  return operation()
-}
-
-function deleteDismissedReminders(db: Database.Database): { deletedCount: number } {
-  const result = db.prepare(`
-    DELETE FROM reminders
-    WHERE is_dismissed = 1
-  `).run()
-  return { deletedCount: result.changes }
-}
-
-function dismissAllReminders(db: Database.Database): { dismissedCount: number } {
-  const result = db.prepare(`
-    UPDATE reminders
-    SET is_dismissed = 1, updated_at = datetime('now')
-    WHERE is_dismissed = 0
-  `).run()
-  return { dismissedCount: result.changes }
-}
-
-function ensureAutomaticReminders(db: Database.Database): void {
-  const until = addDays(todayIso(), 7)
-  const exists = db.prepare(`
-    SELECT id FROM reminders
-    WHERE type = ? AND reference_type = ? AND reference_id = ? AND reminder_date = ?
-    LIMIT 1
-  `)
-  const insert = db.prepare(`
-    INSERT INTO reminders (
-      title, description, reminder_date, type, reference_id, reference_type, is_automatic
-    ) VALUES (?, ?, ?, ?, ?, ?, 1)
-  `)
-  const statements = db.prepare(`
-    SELECT st.id, st.payment_due_date, i.name
-    FROM credit_card_statements st
-    JOIN financial_instruments i ON i.id = st.instrument_id
-    WHERE st.is_paid = 0
-      AND st.total_amount_cents > COALESCE(st.paid_amount_cents, 0) + st.reconciliation_applied_cents
-      AND st.payment_due_date <= ?
-  `).all(until) as Array<{ id: number; payment_due_date: string; name: string }>
-  for (const statement of statements) {
-    if (!exists.get('payment', 'statement', statement.id, statement.payment_due_date)) {
-      insert.run(
-        `Pago de tarjeta: ${statement.name}`,
-        'Tienes un estado de cuenta pendiente.',
-        statement.payment_due_date,
-        'payment',
-        statement.id,
-        'statement',
-      )
-    }
-  }
-  const loanPayments = db.prepare(`
-    SELECT p.id, p.payment_date, l.name
-    FROM loan_payments p
-    JOIN loans l ON l.id = p.loan_id
-    WHERE p.is_paid = 0 AND l.is_active = 1 AND p.payment_date <= ?
-  `).all(until) as Array<{ id: number; payment_date: string; name: string }>
-  for (const payment of loanPayments) {
-    if (!exists.get('loan', 'loan_payment', payment.id, payment.payment_date)) {
-      insert.run(
-        `Cuota de prestamo: ${payment.name}`,
-        'Tienes una cuota de prestamo proxima.',
-        payment.payment_date,
-        'loan',
-        payment.id,
-        'loan_payment',
-      )
-    }
-  }
-  const subscriptions = db.prepare(`
-    SELECT id, name, next_billing
-    FROM subscriptions
-    WHERE is_active = 1 AND next_billing IS NOT NULL AND next_billing <= ?
-  `).all(until) as Array<{ id: number; name: string; next_billing: string }>
-  for (const subscription of subscriptions) {
-    if (!exists.get('subscription', 'subscription', subscription.id, subscription.next_billing)) {
-      insert.run(
-        `Suscripcion: ${subscription.name}`,
-        'Se aproxima un cargo recurrente.',
-        subscription.next_billing,
-        'subscription',
-        subscription.id,
-        'subscription',
-      )
-    }
-  }
-}
-
 function getDashboardSummary(db: Database.Database): Record<string, number> {
   const instruments = db.prepare(`
     SELECT
@@ -957,89 +503,6 @@ function getDashboardUpcomingCommitments(db: Database.Database): Record<string, 
       amount: amountCents / 100,
     })),
   }
-}
-
-function getDashboardExpensePeriod(db: Database.Database): string {
-  const row = db.prepare(`
-    SELECT value FROM app_metadata WHERE key = 'dashboard_expense_period'
-  `).get() as { value: string } | undefined
-  return row && DASHBOARD_EXPENSE_PERIODS.has(row.value) ? row.value : DASHBOARD_EXPENSE_PERIOD_DEFAULT
-}
-
-function getDashboardBalanceEvolutionPeriod(db: Database.Database): string {
-  const row = db.prepare(`
-    SELECT value FROM app_metadata WHERE key = 'dashboard_balance_evolution_period'
-  `).get() as { value: string } | undefined
-  return row && DASHBOARD_BALANCE_EVOLUTION_PERIODS.has(row.value)
-    ? row.value
-    : DASHBOARD_BALANCE_EVOLUTION_PERIOD_DEFAULT
-}
-
-function getDashboardPreferences(db: Database.Database): Record<string, unknown> {
-  return {
-    expensePeriod: getDashboardExpensePeriod(db),
-    balanceEvolutionPeriod: getDashboardBalanceEvolutionPeriod(db),
-  }
-}
-
-function getSidebarPreferences(db: Database.Database): SidebarPreferences {
-  const readPreference = db.prepare('SELECT value FROM app_metadata WHERE key = ?')
-  const collapsedGroups = {} as SidebarPreferences['collapsedGroups']
-  for (const groupId of SIDEBAR_GROUP_IDS) {
-    const row = readPreference.get(`sidebar_group_${groupId}_collapsed`) as { value: string } | undefined
-    collapsedGroups[groupId] = row?.value === 'true'
-  }
-  return { collapsedGroups }
-}
-
-function saveSidebarPreference(db: Database.Database, body: Input): SidebarPreferences {
-  if (Object.keys(body).some((key) => key !== 'groupId' && key !== 'collapsed')) {
-    throw new ValidationError(t('validation.theMenuPreferenceContainsUnsupportedFields'))
-  }
-  if (!SIDEBAR_GROUP_IDS.some((groupId) => groupId === body.groupId)) {
-    throw new ValidationError(t('validation.theMenuSectionIsInvalid'))
-  }
-  if (typeof body.collapsed !== 'boolean') {
-    throw new ValidationError(t('validation.theMenuCollapseSettingMustBeYesOr'))
-  }
-  db.prepare(`
-    INSERT INTO app_metadata (key, value) VALUES (?, ?)
-    ON CONFLICT(key) DO UPDATE SET value = excluded.value
-  `).run(`sidebar_group_${body.groupId}_collapsed`, String(body.collapsed))
-  return getSidebarPreferences(db)
-}
-
-function saveDashboardPreferences(db: Database.Database, body: Input): Record<string, unknown> {
-  const hasExpensePeriod = body.expensePeriod !== undefined
-  const hasBalanceEvolutionPeriod = body.balanceEvolutionPeriod !== undefined
-  if (!hasExpensePeriod && !hasBalanceEvolutionPeriod) {
-    throw new ValidationError(t('validation.atLeastOneOverviewPreferenceIsRequired'))
-  }
-
-  const expensePeriod = hasExpensePeriod
-    ? requiredEnum(body, 'expensePeriod', DASHBOARD_EXPENSE_PERIODS)
-    : getDashboardExpensePeriod(db)
-  const balanceEvolutionPeriod = hasBalanceEvolutionPeriod
-    ? requiredEnum(body, 'balanceEvolutionPeriod', DASHBOARD_BALANCE_EVOLUTION_PERIODS)
-    : getDashboardBalanceEvolutionPeriod(db)
-
-  db.transaction(() => {
-    if (hasExpensePeriod) {
-      db.prepare(`
-        INSERT INTO app_metadata (key, value)
-        VALUES ('dashboard_expense_period', ?)
-        ON CONFLICT(key) DO UPDATE SET value = excluded.value
-      `).run(expensePeriod)
-    }
-    if (hasBalanceEvolutionPeriod) {
-      db.prepare(`
-        INSERT INTO app_metadata (key, value)
-        VALUES ('dashboard_balance_evolution_period', ?)
-        ON CONFLICT(key) DO UPDATE SET value = excluded.value
-      `).run(balanceEvolutionPeriod)
-    }
-  })()
-  return { expensePeriod, balanceEvolutionPeriod }
 }
 
 function getDashboardExpensesByCategory(db: Database.Database, period: string): Record<string, unknown>[] {
@@ -1747,20 +1210,4 @@ export function createDailyMaintenanceCheck(): () => boolean {
     completedDate = date
     return true
   }
-}
-
-export function getDueReminderNotifications(): Array<{ id: number; title: string; body: string }> {
-  const db = getDatabase()
-  return (db.prepare(`
-    SELECT id, title, description, is_automatic, reference_type
-    FROM reminders
-    WHERE is_read = 0 AND is_dismissed = 0 AND reminder_date <= ?
-    ORDER BY reminder_date, id
-    LIMIT 10
-  `).all(todayIso()) as Array<{
-    id: number; title: string; description: string | null; is_automatic: number; reference_type: string | null
-  }>).map((row) => {
-    const text = reminderText(Boolean(row.is_automatic), row.reference_type, row.title, row.description)
-    return { id: row.id, title: text.title, body: text.description ?? '' }
-  })
 }
