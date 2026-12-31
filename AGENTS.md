@@ -65,6 +65,15 @@ on the local machine.
 
 ## SQLite
 
+- Unpackaged Electron runs use `finanzas.dev.sqlite` in the project root and a
+  separate Electron profile. Packaged builds use `finanzas.sqlite` in Electron's
+  existing `userData` directory. Select the database in the main process using
+  `app.isPackaged`.
+- Create the development database without production data. Never open, copy,
+  migrate, or reset the production database for development or tests. Tests use
+  a temporary database.
+- Keep the development database, its SQLite sidecars, and its backups out of Git,
+  installer bundles, and Vite's development server.
 - Always enable foreign keys and WAL mode.
 - Use prepared statements and parameters for all values.
 - Do not interpolate user input into SQL.

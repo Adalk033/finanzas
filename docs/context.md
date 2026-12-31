@@ -25,8 +25,9 @@ de Electron concentra la validacion, las reglas financieras y el acceso a SQLite
 
 ## Persistencia
 
-- Todos los datos financieros viven en `finanzas.sqlite`, dentro del directorio
-  de datos de la aplicacion.
+- La app instalada usa `finanzas.sqlite` dentro de su directorio de datos de
+  Electron. Desarrollo usa `finanzas.dev.sqlite` en la raiz del proyecto y
+  empieza sin datos financieros. Las pruebas usan una base temporal.
 - Los importes se almacenan como centavos enteros.
 - SQLite usa claves foraneas, modo WAL y transacciones atomicas para cualquier
   operacion que cambie saldos.

@@ -5,6 +5,22 @@ import electron from 'vite-plugin-electron'
 
 // https://vite.dev/config/
 export default defineConfig({
+  server: {
+    fs: {
+      // A custom deny list replaces Vite's defaults.
+      deny: [
+        '.env',
+        '.env.*',
+        '*.{crt,pem,key,p12,pfx,cer,der}',
+        '.npmrc',
+        '.yarnrc.yml',
+        '**/.git/**',
+        '*.sqlite*',
+        '*.db',
+        '*.db-*',
+      ],
+    },
+  },
   plugins: [
     react(),
     babel({ presets: [reactCompilerPreset()] }),
@@ -12,7 +28,7 @@ export default defineConfig({
       {
         entry: 'electron/main.ts',
         onstart({ startup }) {
-          startup()
+          startup(['.'])
         },
         vite: {
           build: {

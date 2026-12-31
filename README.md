@@ -1,132 +1,131 @@
 # Finanzas Lit
 
-Aplicacion de escritorio para gestionar finanzas personales desde un solo
-lugar. Esta construida con Electron, React, TypeScript, Vite y SQLite.
+Desktop application for managing personal finances from one single place. It is
+built with Electron, React, TypeScript, Vite and SQLite.
 
-Todos los datos se almacenan localmente en el equipo. Finanzas Lit no requiere
-cuentas, credenciales ni servicios externos para leer o escribir informacion
-financiera.
+All data is stored locally on the machine. Finanzas Lit does not require
+accounts, credentials or external services to read or write financial
+information.
 
-## Funcionalidades
+## Features
 
-- Resumen con saldos, flujo de efectivo, evolucion del patrimonio, gastos por
-  categoria, compromisos proximos y proyecciones de gastos.
-- Registro de ingresos, gastos y movimientos con categorias, subcategorias y
-  filtros.
-- Presupuestos, gastos fijos, suscripciones, ingresos recurrentes y
-  recordatorios con notificaciones de escritorio.
-- Gestion de bancos, cuentas, tarjetas de debito y tarjetas de credito, con
-  conciliaciones y relaciones entre instrumentos.
-- Transferencias entre instrumentos, estados de cuenta y pagos de tarjetas.
-- Compras a meses sin intereses (MSI) a 3, 6, 9, 12, 18 o 24 meses.
-- Prestamos con amortizacion, pagos de capital e interes y posibilidad de
-  revertir pagos.
-- Vista familiar para consultar y registrar gastos por mes.
-- Metas de ahorro, simuladores de MSI y prestamos.
-- Respaldos y restauracion de la base SQLite, ademas de exportacion e
-  importacion de movimientos en CSV.
+- Dashboard with balances, cash flow, net worth evolution, spending by
+  category, upcoming commitments and spending projections.
+- Recording of income, expenses and movements with categories, subcategories
+  and filters.
+- Budgets, fixed expenses, subscriptions, recurring income and reminders with
+  desktop notifications.
+- Management of banks, accounts, debit cards and credit cards, with
+  reconciliations and relationships between instruments.
+- Transfers between instruments, account statements and card payments.
+- Interest-free installment purchases (MSI) in 3, 6, 9, 12, 18 or 24 months.
+- Loans with amortization, capital and interest payments and the ability to
+  reverse payments.
+- Family view to consult and record expenses by month.
+- Savings goals, MSI simulators and loan simulators.
+- SQLite backups and restores, plus export and import of movements in CSV.
 
-## Requisitos
+## Requirements
 
 - Node.js 24.22.3
 - pnpm 11+
 
-El proyecto usa pnpm como unico gestor de paquetes y conserva el archivo de
-bloqueo `pnpm-lock.yaml`.
+The project uses pnpm as the only package manager and keeps the lockfile
+`pnpm-lock.yaml`.
 
-## Desarrollo
+## Development
 
-1. Instalar o sincronizar dependencias manualmente:
+1. Install or sync dependencies manually:
 
 ```bash
 pnpm install --frozen-lockfile
 ```
 
-La instalacion mantiene bloqueados los scripts `preinstall`, `install` y
-`postinstall` del proyecto y de todas las dependencias mediante
-`ignoreScripts: true`. Los comandos `pnpm run` y `pnpm exec` tampoco instalan
-dependencias de forma implicita: fallan si `node_modules` no esta sincronizado.
+Installation blocks `preinstall`, `install` and `postinstall` scripts of the
+project and all its dependencies via `ignoreScripts: true`. The commands
+`pnpm run` and `pnpm exec` do not implicitly install dependencies either: they
+fail if `node_modules` is not in sync.
 
-2. Ejecutar la aplicacion de Electron en modo desarrollo:
+2. Run the Electron application in development mode:
 
 ```bash
 pnpm run dev
 ```
 
-Este comando:
+This command:
 
-- compila el proceso principal y el preload de Electron;
-- levanta Vite para el renderer;
-- abre la ventana de Electron, no solo un navegador web.
+- compiles the Electron main process and preload;
+- starts Vite for the renderer;
+- opens the Electron window, not just a web browser.
 
-> `pnpm-workspace.yaml` mantiene `ignoreScripts: true` y
-> `verifyDepsBeforeRun: error`. Por eso los comandos no ejecutan scripts de
-> instalacion de dependencias ni instalan paquetes de forma implicita.
+> `pnpm-workspace.yaml` keeps `ignoreScripts: true` and
+> `verifyDepsBeforeRun: error`. Because of this, commands never run dependency
+> installation scripts nor install packages implicitly.
 
-## Scripts principales
+## Main scripts
 
-- `pnpm run dev`: desarrollo completo Electron + renderer.
-- `pnpm run build`: build renderer + build electron typescript.
-- `pnpm run electron:build`: genera paquetes instalables con electron-builder.
-- `pnpm run lint`: ejecuta eslint.
-- `pnpm run test:local`: valida operaciones y saldos contra una SQLite temporal.
-- `pnpm run check`: ejecuta lint, build y la prueba local.
-- `pnpm run rebuild:native`: reconstruye manualmente las dependencias nativas
-  para la version instalada de Electron. Debe ejecutarse solo de forma
-  intencional y con autorizacion expresa despues de revisar las dependencias.
+- `pnpm run dev`: full development with Electron + renderer.
+- `pnpm run build`: renderer build + electron TypeScript build.
+- `pnpm run electron:build`: generates installable packages with electron-builder.
+- `pnpm run lint`: runs ESLint.
+- `pnpm run test:local`: validates operations and balances against a temporary SQLite database.
+- `pnpm run check`: runs lint, build and the local test.
+- `pnpm run rebuild:native`: manually rebuilds native dependencies for the installed Electron version. It must be run only intentionally and with explicit authorization after reviewing the dependencies.
 
-## Datos locales
+## Local data
 
-El archivo `finanzas.sqlite` se crea en el directorio de datos de Electron. Los
-montos se guardan como centavos enteros y las operaciones que afectan saldos son
-atomicas. La pantalla Settings muestra la ruta exacta del archivo en cada equipo.
+The installed app uses `finanzas.sqlite` in the Electron data directory.
+`pnpm run dev` uses a separate `finanzas.dev.sqlite` in the project root. It
+starts without financial data. `pnpm run test:local` uses a temporary database.
+The Settings screen shows the active database path.
 
-SQLite usa claves foraneas y modo WAL. El archivo y sus archivos auxiliares se
-crean con permisos restrictivos para el usuario actual.
+Amounts are stored as integer cents, and operations that affect balances are atomic.
 
-La aplicacion mantiene un historial auditable:
+SQLite uses foreign keys and WAL mode. The file and its auxiliary files are
+created with restrictive permissions for the current user.
 
-- los saldos con movimientos se corrigen mediante conciliaciones;
-- los pagos de tarjeta se distribuyen entre estados pendientes;
-- los pagos de prestamos separan capital e interes y pueden revertirse;
-- los gastos fijos pagados generan su movimiento financiero relacionado;
-- las tarjetas de debito pueden vincularse a una cuenta para no duplicar dinero;
-- suscripciones e ingresos recurrentes generan movimientos con un origen identificable.
+The application keeps an auditable history:
 
-Las gráficas del Home incluyen las conciliaciones como ingreso o gasto según
-el movimiento registrado, también en el ahorro mensual y los gastos por
-categoría. Los ajustes de tarjetas de crédito afectan el resultado reconocido;
-el flujo de efectivo considera solo las entradas y salidas de cuentas y débito,
-además de los pagos de deuda. Los saldos iniciales siguen excluidos de ingresos
-y gastos.
+- Balances affected by movements are corrected through reconciliations;
+- Card payments are distributed across pending statements;
+- Loan payments separate capital and interest and can be reversed;
+- Paid fixed expenses generate their related financial movement;
+- Debit cards can be linked to an account so money is not duplicated;
+- Subscriptions and recurring income generate movements with an identifiable origin.
 
-## Respaldo e intercambio
+The Home charts include reconciliations as income or expense depending on the
+recorded movement, also in monthly savings and spending by category. Credit card
+adjustments affect the recognized result; the cash flow only considers account
+and debit inflows and outflows, plus debt payments. Initial balances remain
+excluded from income and expenses.
 
-Desde Configuracion se puede:
+## Backup and sharing
 
-- crear un respaldo SQLite;
-- restaurar un respaldo validado, conservando antes una copia automatica;
-- exportar movimientos a CSV;
-- importar el mismo formato CSV con deteccion de duplicados.
+From Settings you can:
 
-El esquema usa migraciones compatibles y actualmente reporta la version `2`.
+- create a SQLite backup;
+- restore a validated backup, keeping an automatic copy beforehand;
+- export movements to CSV;
+- import the same CSV format with duplicate detection.
 
-## Arquitectura y privacidad
+The schema uses compatible migrations and currently reports version `2`.
 
-- React captura la informacion y presenta los datos, sin acceso a Node.js,
-  SQLite ni al sistema de archivos.
-- El preload expone un bridge tipado y minimo mediante IPC.
-- El proceso principal valida las entradas, aplica las reglas financieras y
-  ejecuta las consultas preparadas de SQLite.
-- No se usa red para leer o escribir informacion financiera.
+## Architecture and privacy
 
-Las operaciones que modifican saldos se ejecutan de forma atomica y los errores
-se devuelven con mensajes aptos para la interfaz, sin exponer SQL, rutas
-internas ni trazas.
+- React captures information and presents data, without access to Node.js,
+  SQLite or the file system.
+- The preload exposes a minimal, typed bridge via IPC.
+- The main process validates inputs, applies financial rules and executes
+  prepared SQLite queries.
+- No network is used to read or write financial information.
 
-## Empaquetado desktop
+Operations that modify balances run atomically, and errors are returned with
+messages suitable for the interface, without exposing SQL, internal paths or
+stack traces.
 
-Genera instaladores en `release/`:
+## Desktop packaging
+
+Generates installers in `release/`:
 
 ```bash
 pnpm run electron:build -- --win --x64 --publish never
@@ -135,13 +134,13 @@ pnpm run electron:build -- --mac --x64 --publish never
 
 ## CI/CD Release
 
-El workflow [Build and Release Desktop](.github/workflows/windows-release.yml) empaqueta Windows + macOS en el mismo pipeline y publica un unico release con ambos artefactos.
+The [Build and Release Desktop](.github/workflows/windows-release.yml) workflow packages Windows + macOS in the same pipeline and publishes a single release with both artifacts.
 
-Incluye:
+It includes:
 
-- `.exe` para Windows
-- `.dmg` y `.zip` para macOS
+- `.exe` for Windows
+- `.dmg` and `.zip` for macOS
 
-## Licencia
+## License
 
-Este proyecto se distribuye bajo la [licencia MIT](LICENSE).
+This project is distributed under the [MIT license](LICENSE).
