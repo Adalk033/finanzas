@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useState } from 'react'
 import { apiClient } from '../api/client'
 import { CURRENT_MONTH_ISO } from '../app/appHelpers'
@@ -23,7 +24,7 @@ export function useFamilyDashboardController() {
     const result = await runFilterQuery(month, apiClient.getFamilyDashboard)
     if (!result) return
     if (!result.success) {
-      setFamilyDashboardError(result.error ?? 'No se pudo cargar el resumen familiar.')
+      setFamilyDashboardError(result.error ?? t('feedback.theFamilyOverviewCouldNotBeLoaded'))
       setIsFamilyDashboardLoading(false)
       return
     }

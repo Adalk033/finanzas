@@ -1,3 +1,4 @@
+import { t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { FormModal } from '../FormModal'
 import { useState, type SyntheticEvent } from 'react'
@@ -43,8 +44,8 @@ function todayIso(): string {
 }
 
 function movementTypeLabel(movement: Transaction): string {
-  if (movement.sourceType === 'reconciliation') return 'Conciliación'
-  return movement.type === 'income' ? 'Ingreso' : 'Gasto'
+  if (movement.sourceType === 'reconciliation') return t('common.reconciliation')
+  return movement.type === 'income' ? t('common.income') : t('common.expense')
 }
 
 export function DebitCardsSection({
@@ -69,13 +70,13 @@ export function DebitCardsSection({
   const [actionPanel, setActionPanel] = useState<ActionPanel>(null)
   const [reconciliationBalance, setReconciliationBalance] = useState('')
   const [reconciliationDate, setReconciliationDate] = useState(todayIso)
-  const [reconciliationNotes, setReconciliationNotes] = useState('Conciliación manual')
+  const [reconciliationNotes, setReconciliationNotes] = useState(t('common.manualReconciliation'))
 
   const startReconciliation = (): void => {
     if (selectedDebitCard === null) return
     setReconciliationBalance(String(selectedDebitCard.currentAmount ?? 0))
     setReconciliationDate(todayIso())
-    setReconciliationNotes('Conciliación manual')
+    setReconciliationNotes(t('common.manualReconciliation'))
     setActionPanel('reconciliation')
   }
 
@@ -104,20 +105,20 @@ export function DebitCardsSection({
     <section className="card debit-cards">
       <header className="card__header debit-cards__header">
         <div>
-          <h2 className="card__title">Tarjetas de débito</h2>
-          <p className="card__subtitle">Consulta el saldo disponible y concilia cada tarjeta sin pasar por Instrumentos.</p>
+          <h2 className="card__title">{t('navigation.debitCards')}</h2>
+          <p className="card__subtitle">{t('debitCards.checkAvailableBalancesAndReconcileEachCardDirectly')}</p>
         </div>
-        <ActionButton iconOnly className="button button--secondary" type="button" disabled={!hasConfig} onClick={onReload} icon="refresh" label="Actualizar" />
+        <ActionButton iconOnly className="button button--secondary" type="button" disabled={!hasConfig} onClick={onReload} icon="refresh" label={t('common.refresh')} />
       </header>
 
       {debitCardInstruments.length === 0 ? (
         <div className="debit-cards__empty">
-          <h3>Aún no tienes tarjetas de débito</h3>
-          <p>Crea una tarjeta de débito en Instrumentos y aparecerá aquí para su control diario.</p>
+          <h3>{t('common.youHaveNoDebitCardsYet')}</h3>
+          <p>{t('debitCards.createADebitCardInInstrumentsToManage')}</p>
         </div>
       ) : (
         <>
-          <div className="debit-card-picker" aria-label="Selecciona una tarjeta de débito">
+          <div className="debit-card-picker" aria-label={t('common.selectADebitCard')}>
             {debitCardInstruments.map((card) => (
               <button
                 key={card.id}
@@ -128,7 +129,7 @@ export function DebitCardsSection({
                   setActionPanel(null)
                 }}
               >
-                <span className="debit-card-picker__bank">{card.bankName ?? 'Tarjeta de débito'}</span>
+                <span className="debit-card-picker__bank">{card.bankName ?? t('common.debitCard')}</span>
                 <strong>{card.name}</strong>
                 <span>•••• {card.lastFour ?? '----'}</span>
               </button>
@@ -139,31 +140,31 @@ export function DebitCardsSection({
             <>
               <article className="debit-card-overview">
                 <div className="debit-card-overview__identity">
-                  <span>{selectedDebitCard.bankName ?? 'Tarjeta de débito'}</span>
+                  <span>{selectedDebitCard.bankName ?? t('common.debitCard')}</span>
                   <h3>{selectedDebitCard.name}</h3>
-                  <p>Terminación {selectedDebitCard.lastFour ?? 'sin registrar'}</p>
+                  <p>{t('common.endingIn')}{' '}{selectedDebitCard.lastFour ?? t('common.notRecorded2')}</p>
                 </div>
 
                 <div className="debit-card-overview__balance">
-                  <span>Saldo disponible</span>
+                  <span>{t('common.availableBalance')}</span>
                   <strong>{formatCurrency(selectedDebitCard.currentAmount)}</strong>
                   <small>{selectedDebitCard.linkedAccountName
-                    ? `Compartido con ${selectedDebitCard.linkedAccountName}`
-                    : 'Saldo propio de la tarjeta'}</small>
+                    ? t('debitCards.sharedWith', { linkedAccountName: selectedDebitCard.linkedAccountName })
+                    : t('common.cardSOwnBalance')}</small>
                 </div>
 
                 <dl className="debit-card-overview__details">
                   <div>
-                    <dt>Cuenta vinculada</dt>
-                    <dd>{selectedDebitCard.linkedAccountName ?? 'Saldo independiente'}</dd>
+                    <dt>{t('field.linkedAccount')}</dt>
+                    <dd>{selectedDebitCard.linkedAccountName ?? t('common.independentBalance')}</dd>
                   </div>
                   <div>
-                    <dt>Estado</dt>
-                    <dd>{selectedDebitCard.isActive ? 'Activa' : 'Archivada'}</dd>
+                    <dt>{t('common.status')}</dt>
+                    <dd>{selectedDebitCard.isActive ? t('common.active') : t('common.archived2')}</dd>
                   </div>
                   {selectedDebitCard.notes ? (
                     <div>
-                      <dt>Notas</dt>
+                      <dt>{t('field.notes')}</dt>
                       <dd>{selectedDebitCard.notes}</dd>
                     </div>
                   ) : null}
@@ -177,7 +178,7 @@ export function DebitCardsSection({
                   disabled={!hasConfig}
                   onClick={() => setActionPanel((current) => current === 'movement' ? null : 'movement')}
                   icon={actionPanel === 'movement' ? 'close' : 'plus'}
-                  label={actionPanel === 'movement' ? 'Cerrar movimiento' : 'Registrar movimiento'}
+                  label={actionPanel === 'movement' ? t('common.closeTransactionForm') : t('common.recordTransaction')}
                 />
                 <ActionButton
                   className="button button--secondary"
@@ -191,22 +192,22 @@ export function DebitCardsSection({
                     }
                   }}
                   icon="balance"
-                  label={actionPanel === 'reconciliation' ? 'Cerrar conciliación' : 'Conciliar saldo'}
+                  label={actionPanel === 'reconciliation' ? t('common.closeReconciliation') : t('common.reconcileBalance')}
                 />
               </div>
 
               {actionPanel === 'movement' ? (
-                <FormModal title="Registrar movimiento" onClose={() => setActionPanel(null)} error={error} message={message}>
+                <FormModal title={t('common.recordTransaction')} onClose={() => setActionPanel(null)} error={error} message={message}>
                   <header className="form-modal__intro">
-                    <h3>Registrar movimiento</h3>
+                    <h3>{t('common.recordTransaction')}</h3>
                     <p>
                       {selectedDebitCard.linkedAccountName
-                        ? `El movimiento actualizará el saldo compartido con ${selectedDebitCard.linkedAccountName}.`
-                        : `El movimiento actualizará el saldo de ${selectedDebitCard.name}.`}
+                        ? t('debitCards.theTransactionWillUpdateTheBalanceSharedWith', { linkedAccountName: selectedDebitCard.linkedAccountName })
+                        : t('debitCards.theTransactionWillUpdateTheBalanceOf', { name: selectedDebitCard.name })}
                     </p>
                   </header>
                   <form className="form-grid" onSubmit={(event) => { void submitMovement(event) }}>
-                    <label className="form-grid__field" htmlFor="debitMovementType">Tipo</label>
+                    <label className="form-grid__field" htmlFor="debitMovementType">{t('field.type')}</label>
                     <select
                       id="debitMovementType"
                       className="form-grid__input"
@@ -218,11 +219,11 @@ export function DebitCardsSection({
                         subcategoryId: null,
                       })}
                     >
-                      <option value="expense">Gasto</option>
-                      <option value="income">Ingreso</option>
+                      <option value="expense">{t('common.expense')}</option>
+                      <option value="income">{t('common.income')}</option>
                     </select>
 
-                    <label className="form-grid__field" htmlFor="debitMovementDescription">Descripción</label>
+                    <label className="form-grid__field" htmlFor="debitMovementDescription">{t('field.description')}</label>
                     <input
                       id="debitMovementDescription"
                       className="form-grid__input"
@@ -230,11 +231,11 @@ export function DebitCardsSection({
                       maxLength={255}
                       value={movementForm.description}
                       onChange={(event) => onMovementFormChange({ ...movementForm, description: event.target.value })}
-                      placeholder="Supermercado, nómina, retiro..."
+                      placeholder={t('common.groceriesPayrollWithdrawal')}
                       required
                     />
 
-                    <label className="form-grid__field" htmlFor="debitMovementAmount">Monto</label>
+                    <label className="form-grid__field" htmlFor="debitMovementAmount">{t('field.amount')}</label>
                     <NumberInput
                       id="debitMovementAmount"
                       className="form-grid__input"
@@ -246,7 +247,7 @@ export function DebitCardsSection({
                       required
                     />
 
-                    <label className="form-grid__field" htmlFor="debitMovementDate">Fecha</label>
+                    <label className="form-grid__field" htmlFor="debitMovementDate">{t('common.date')}</label>
                     <input
                       id="debitMovementDate"
                       className="form-grid__input"
@@ -256,7 +257,7 @@ export function DebitCardsSection({
                       required
                     />
 
-                    <label className="form-grid__field" htmlFor="debitMovementCategory">Categoría</label>
+                    <label className="form-grid__field" htmlFor="debitMovementCategory">{t('field.category')}</label>
                     <select
                       id="debitMovementCategory"
                       className="form-grid__input"
@@ -267,13 +268,13 @@ export function DebitCardsSection({
                         subcategoryId: null,
                       })}
                     >
-                      <option value="">Sin categoría</option>
+                      <option value="">{t('common.noCategory')}</option>
                       {movementCategories.map((category) => (
                         <option key={category.id} value={category.id}>{category.name}</option>
                       ))}
                     </select>
 
-                    <label className="form-grid__field" htmlFor="debitMovementSubcategory">Subcategoría</label>
+                    <label className="form-grid__field" htmlFor="debitMovementSubcategory">{t('field.subcategory')}</label>
                     <select
                       id="debitMovementSubcategory"
                       className="form-grid__input"
@@ -284,13 +285,13 @@ export function DebitCardsSection({
                         subcategoryId: event.target.value ? Number(event.target.value) : null,
                       })}
                     >
-                      <option value="">Sin subcategoría</option>
+                      <option value="">{t('common.noSubcategory')}</option>
                       {movementSubcategories.map((subcategory) => (
                         <option key={subcategory.id} value={subcategory.id}>{subcategory.name}</option>
                       ))}
                     </select>
 
-                    <label className="form-grid__field" htmlFor="debitMovementNotes">Notas</label>
+                    <label className="form-grid__field" htmlFor="debitMovementNotes">{t('field.notes')}</label>
                     <input
                       id="debitMovementNotes"
                       className="form-grid__input"
@@ -301,7 +302,7 @@ export function DebitCardsSection({
                     />
 
                     <div className="form-grid__actions">
-                      <ActionButton className="button button--primary" type="submit" icon="save" label="Guardar movimiento" />
+                      <ActionButton className="button button--primary" type="submit" icon="save" label={t('common.saveTransaction')} />
                       <ActionButton iconOnly
                         className="button button--secondary"
                         type="button"
@@ -310,7 +311,7 @@ export function DebitCardsSection({
                           setActionPanel(null)
                         }}
                         icon="close"
-                        label="Cancelar"
+                        label={t('common.cancel')}
                       />
                     </div>
                   </form>
@@ -318,17 +319,17 @@ export function DebitCardsSection({
               ) : null}
 
               {actionPanel === 'reconciliation' ? (
-                <FormModal title="Conciliar saldo" onClose={() => setActionPanel(null)} error={error} message={message}>
+                <FormModal title={t('common.reconcileBalance')} onClose={() => setActionPanel(null)} error={error} message={message}>
                   <header className="form-modal__intro">
-                    <h3>Conciliar saldo</h3>
+                    <h3>{t('common.reconcileBalance')}</h3>
                     <p>
                       {selectedDebitCard.linkedAccountName
-                        ? `El ajuste se aplicará a la cuenta vinculada (${selectedDebitCard.linkedAccountName}) y conservará el historial.`
-                        : 'Registra el saldo real para crear un ajuste que conserve el historial.'}
+                        ? t('debitCards.theAdjustmentWillApplyToTheLinkedAccount', { linkedAccountName: selectedDebitCard.linkedAccountName })
+                        : t('debitCards.enterTheActualBalanceToRecordAnAdjustment')}
                     </p>
                   </header>
                   <form className="form-grid" onSubmit={(event) => { void submitReconciliation(event) }}>
-                    <label className="form-grid__field" htmlFor="debitReconciliationBalance">Saldo real</label>
+                    <label className="form-grid__field" htmlFor="debitReconciliationBalance">{t('field.actualBalance')}</label>
                     <input
                       id="debitReconciliationBalance"
                       className="form-grid__input"
@@ -340,7 +341,7 @@ export function DebitCardsSection({
                       required
                     />
 
-                    <label className="form-grid__field" htmlFor="debitReconciliationDate">Fecha de conciliación</label>
+                    <label className="form-grid__field" htmlFor="debitReconciliationDate">{t('field.reconciliationDate')}</label>
                     <input
                       id="debitReconciliationDate"
                       className="form-grid__input"
@@ -350,7 +351,7 @@ export function DebitCardsSection({
                       required
                     />
 
-                    <label className="form-grid__field" htmlFor="debitReconciliationNotes">Notas</label>
+                    <label className="form-grid__field" htmlFor="debitReconciliationNotes">{t('field.notes')}</label>
                     <input
                       id="debitReconciliationNotes"
                       className="form-grid__input"
@@ -361,10 +362,10 @@ export function DebitCardsSection({
                     />
 
                     <div className="form-grid__actions">
-                      <ActionButton className="button button--primary" type="submit" icon="balance" label="Aplicar conciliación" />
+                      <ActionButton className="button button--primary" type="submit" icon="balance" label={t('common.applyReconciliation')} />
                       <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => setActionPanel(null)}
                         icon="close"
-                        label="Cancelar"
+                        label={t('common.cancel')}
                       />
                     </div>
                   </form>
@@ -377,32 +378,32 @@ export function DebitCardsSection({
               <section className="debit-card-movements">
                 <header className="debit-card-movements__header">
                   <div>
-                    <h3>Movimientos de la tarjeta</h3>
-                    <p>Últimos movimientos registrados directamente con esta tarjeta.</p>
+                    <h3>{t('common.cardTransactions')}</h3>
+                    <p>{t('debitCards.latestTransactionsRecordedDirectlyWithThisCard')}</p>
                   </div>
                 </header>
                 <div className="table-wrap">
                   <table className="table">
                     <thead>
                       <tr>
-                        <th>Fecha</th>
-                        <th>Descripción</th>
-                        <th>Categoría</th>
-                        <th>Tipo</th>
-                        <th>Monto</th>
+                        <th>{t('common.date')}</th>
+                        <th>{t('field.description')}</th>
+                        <th>{t('field.category')}</th>
+                        <th>{t('field.type')}</th>
+                        <th>{t('field.amount')}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {isDebitCardMovementsLoading ? <tr><td colSpan={5}>Cargando movimientos...</td></tr> : null}
+                      {isDebitCardMovementsLoading ? <tr><td colSpan={5}>{t('common.loadingTransactions')}</td></tr> : null}
                       {!isDebitCardMovementsLoading && debitCardMovements.length === 0 ? (
-                        <tr><td colSpan={5}>Aún no hay movimientos registrados con esta tarjeta.</td></tr>
+                        <tr><td colSpan={5}>{t('debitCards.noTransactionsRecordedWithThisCardYet')}</td></tr>
                       ) : null}
                       {!isDebitCardMovementsLoading ? debitCardMovements.slice(0, 10).map((movement) => (
                         <tr key={movement.id}>
                           <td>{formatIsoDate(movement.transactionDate)}</td>
-                          <td>{movement.description ?? 'Sin descripción'}</td>
+                          <td>{movement.description ?? t('common.noDescription')}</td>
                           <td>
-                            {movement.categoryName ?? 'Sin categoría'}
+                            {movement.categoryName ?? t('common.noCategory')}
                             {movement.subcategoryName ? ` / ${movement.subcategoryName}` : ''}
                           </td>
                           <td>{movementTypeLabel(movement)}</td>

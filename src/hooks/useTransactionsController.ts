@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import {
@@ -150,7 +151,7 @@ export function useTransactionsController({
 
     if (!result.success) {
       requestedPage.current = transactionPagination.page
-      setTransactionError(result.error ?? 'No se pudieron cargar las transacciones.')
+      setTransactionError(result.error ?? t('feedback.transactionsCouldNotBeLoaded'))
       return false
     }
 
@@ -213,26 +214,26 @@ export function useTransactionsController({
       statementId: null,
       loanId: null,
       description: cardPaymentForm.description.trim()
-        || `Abono a ${selectedCardPaymentCard?.name ?? 'tarjeta'}`,
+        || t('feedback.paymentTo', { p0: selectedCardPaymentCard?.name ?? 'tarjeta' }),
       notes: cardPaymentForm.notes.trim(),
     }
 
     if (payload.sourceInstrumentId < 1 || payload.destinationInstrumentId < 1) {
-      setCardPaymentError('Selecciona una cuenta de débito y una tarjeta de crédito.')
+      setCardPaymentError(t('feedback.selectADebitAccountAndACreditCard'))
       return
     }
     if (payload.amount <= 0 || !payload.transferDate) {
-      setCardPaymentError('Captura un monto de abono y una fecha válidos.')
+      setCardPaymentError(t('feedback.enterAValidPaymentAmountAndDate'))
       return
     }
 
     const result = await apiClient.createTransfer(payload)
     if (!result.success) {
-      setCardPaymentError(result.error ?? 'No se pudo registrar el abono.')
+      setCardPaymentError(result.error ?? t('feedback.thePaymentCouldNotBeRecorded'))
       return
     }
 
-    setCardPaymentMessage('Abono registrado y aplicado a la tarjeta.')
+    setCardPaymentMessage(t('feedback.paymentRecordedAndAppliedToTheCard'))
     resetCardPaymentForm()
     await Promise.all([loadInstruments(), loadTransactions(1)])
   }
@@ -301,17 +302,17 @@ export function useTransactionsController({
     }
 
     if (payload.instrumentId < 1) {
-      setTransactionError('Selecciona un instrumento valido.')
+      setTransactionError(t('feedback.selectAValidInstrument'))
       return false
     }
 
     if (!payload.transactionDate) {
-      setTransactionError('Selecciona una fecha valida.')
+      setTransactionError(t('feedback.selectAValidDate'))
       return false
     }
 
     if (payload.amount <= 0) {
-      setTransactionError('Ingresa un monto mayor a cero.')
+      setTransactionError(t('feedback.enterAnAmountGreaterThanZero'))
       return false
     }
 
@@ -319,11 +320,11 @@ export function useTransactionsController({
       const updated = await apiClient.updateTransaction(editingTransactionId, payload)
 
       if (!updated.success) {
-        setTransactionError(updated.error ?? 'No se pudo actualizar la transaccion.')
+        setTransactionError(updated.error ?? t('feedback.theTransactionCouldNotBeUpdated'))
         return false
       }
 
-      setTransactionMessage('Transaccion actualizada correctamente.')
+      setTransactionMessage(t('feedback.transactionUpdatedSuccessfully'))
       resetTransactionForm()
       await loadInstruments()
       await loadTransactions()
@@ -333,11 +334,11 @@ export function useTransactionsController({
     const created = await apiClient.createTransaction(payload)
 
     if (!created.success) {
-      setTransactionError(created.error ?? 'No se pudo crear la transaccion.')
+      setTransactionError(created.error ?? t('feedback.theTransactionCouldNotBeCreated'))
       return false
     }
 
-    setTransactionMessage('Transaccion creada correctamente.')
+    setTransactionMessage(t('feedback.transactionCreatedSuccessfully'))
     resetTransactionForm()
     await loadInstruments()
     await loadTransactions(1)
@@ -351,11 +352,11 @@ export function useTransactionsController({
     const deleted = await apiClient.deleteTransaction(id)
 
     if (!deleted.success) {
-      setTransactionError(deleted.error ?? 'No se pudo eliminar la transaccion.')
+      setTransactionError(deleted.error ?? t('feedback.theTransactionCouldNotBeDeleted'))
       return
     }
 
-    setTransactionMessage('Transaccion eliminada correctamente.')
+    setTransactionMessage(t('feedback.transactionDeletedSuccessfully'))
     await loadInstruments()
     await loadTransactions()
   }
@@ -381,10 +382,10 @@ export function useTransactionsController({
     setTransactionMessage('')
     const result = await apiClient.duplicateTransactionToFamily(id)
     if (!result.success) {
-      setTransactionError(result.error ?? 'No se pudo duplicar el gasto en Familia.')
+      setTransactionError(result.error ?? t('feedback.theExpenseCouldNotBeCopiedToFamily'))
       return
     }
-    setTransactionMessage('Gasto duplicado en Familia. El movimiento original y su impacto en el saldo se conservaron.')
+    setTransactionMessage(t('feedback.expenseCopiedToFamilyTheOriginalTransactionAnd'))
   }
 
   const changeTransactionPage = (page: number): void => {

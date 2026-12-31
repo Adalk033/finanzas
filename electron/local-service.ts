@@ -1,3 +1,5 @@
+import { reminderText, simulationMessagesForDisplay, transactionDescription } from './generated-messages.js'
+import { getLocale, t } from '../src/i18n/catalog.js'
 import type Database from 'better-sqlite3'
 import { getDatabase, getDatabasePath } from './local-db.js'
 import { settleStatements } from './statement-settlement.js'
@@ -81,7 +83,7 @@ function fromCents(value: unknown): number | null {
 function requiredString(input: Input, key: string, maxLength: number): string {
   const value = typeof input[key] === 'string' ? input[key].trim() : ''
   if (!value || value.length > maxLength) {
-    throw new ValidationError(`${getValidationFieldLabel(key)} debe tener entre 1 y ${maxLength} caracteres.`)
+    throw new ValidationError(t('validation.fieldLength', { p0: getValidationFieldLabel(key), maxLength }))
   }
   return value
 }
@@ -92,7 +94,7 @@ function optionalString(input: Input, key: string, maxLength: number): string | 
     return null
   }
   if (typeof raw !== 'string' || raw.trim().length > maxLength) {
-    throw new ValidationError(`${getValidationFieldLabel(key)} no es válido.`)
+    throw new ValidationError(t('validation.invalidField', { p0: getValidationFieldLabel(key) }))
   }
   return raw.trim() || null
 }
@@ -100,7 +102,7 @@ function optionalString(input: Input, key: string, maxLength: number): string | 
 function requiredInteger(input: Input, key: string, min = 1, max = Number.MAX_SAFE_INTEGER): number {
   const value = input[key]
   if (!Number.isInteger(value) || toNumber(value) < min || toNumber(value) > max) {
-    throw new ValidationError(`${getValidationFieldLabel(key)} debe ser un entero entre ${min} y ${max}.`)
+    throw new ValidationError(t('validation.integerRange', { p0: getValidationFieldLabel(key), min, max }))
   }
   return toNumber(value)
 }
@@ -119,7 +121,7 @@ function requiredBoolean(input: Input, key: string, defaultValue?: boolean): boo
     return defaultValue
   }
   if (typeof value !== 'boolean') {
-    throw new ValidationError(`${getValidationFieldLabel(key)} solo admite sí o no.`)
+    throw new ValidationError(t('validation.yesOrNo', { p0: getValidationFieldLabel(key) }))
   }
   return value
 }
@@ -127,7 +129,7 @@ function requiredBoolean(input: Input, key: string, defaultValue?: boolean): boo
 function requiredEnum(input: Input, key: string, allowed: Set<string>): string {
   const value = input[key]
   if (typeof value !== 'string' || !allowed.has(value)) {
-    throw new ValidationError(`${getValidationFieldLabel(key)} no contiene un valor permitido.`)
+    throw new ValidationError(t('validation.allowedValue', { p0: getValidationFieldLabel(key) }))
   }
   return value
 }
@@ -135,11 +137,11 @@ function requiredEnum(input: Input, key: string, allowed: Set<string>): string {
 function requiredDate(input: Input, key: string): string {
   const value = requiredString(input, key, 10)
   if (!ISO_DATE.test(value)) {
-    throw new ValidationError(`${getValidationFieldLabel(key)} debe usar el formato AAAA-MM-DD.`)
+    throw new ValidationError(t('validation.dateFormat', { p0: getValidationFieldLabel(key) }))
   }
   const parsed = new Date(`${value}T00:00:00Z`)
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
-    throw new ValidationError(`${getValidationFieldLabel(key)} no es una fecha válida.`)
+    throw new ValidationError(t('validation.invalidDate', { p0: getValidationFieldLabel(key) }))
   }
   return value
 }
@@ -153,11 +155,11 @@ function optionalDate(input: Input, key: string): string | null {
 
 function searchInteger(raw: string, key: string, min: number, max: number): number {
   if (!/^[1-9]\d*$/.test(raw)) {
-    throw new ValidationError(`${getValidationFieldLabel(key)} debe ser un entero positivo.`)
+    throw new ValidationError(t('validation.positiveInteger', { p0: getValidationFieldLabel(key) }))
   }
   const value = Number(raw)
   if (!Number.isSafeInteger(value) || value < min || value > max) {
-    throw new ValidationError(`${getValidationFieldLabel(key)} está fuera del rango permitido.`)
+    throw new ValidationError(t('validation.outOfRange', { p0: getValidationFieldLabel(key) }))
   }
   return value
 }
@@ -165,7 +167,7 @@ function searchInteger(raw: string, key: string, min: number, max: number): numb
 function filterChoices<Value>(url: URL, key: string, parse: (raw: string) => Value): Value[] {
   const values = url.searchParams.getAll(key)
   if (values.length > MAX_FILTER_CHOICES) {
-    throw new ValidationError(`${getValidationFieldLabel(key)} admite hasta ${MAX_FILTER_CHOICES} opciones.`)
+    throw new ValidationError(t('validation.maxChoices', { p0: getValidationFieldLabel(key), p1: MAX_FILTER_CHOICES }))
   }
   return [...new Set(values.map(parse))]
 }
@@ -180,22 +182,22 @@ function sqlPlaceholders(values: readonly unknown[]): string {
 
 function requiredMonth(value: string): string {
   if (!ISO_MONTH.test(value)) {
-    throw new ValidationError('El mes debe usar el formato AAAA-MM.')
+    throw new ValidationError(t('validation.theMonthMustUseTheYyyyMmFormat'))
   }
   const parsed = new Date(`${value}-01T00:00:00Z`)
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 7) !== value) {
-    throw new ValidationError('El mes no es válido.')
+    throw new ValidationError(t('validation.theMonthIsInvalid'))
   }
   return value
 }
 
 function moneyToCents(value: unknown, key: string, allowZero = false): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new ValidationError(`${getValidationFieldLabel(key)} debe ser un monto válido.`)
+    throw new ValidationError(t('validation.invalidAmount', { p0: getValidationFieldLabel(key) }))
   }
   const cents = Math.round((value + Number.EPSILON) * 100)
   if (cents < 0 || (!allowZero && cents === 0) || cents > 99_999_999_999) {
-    throw new ValidationError(`${getValidationFieldLabel(key)} está fuera del rango permitido.`)
+    throw new ValidationError(t('validation.outOfRange', { p0: getValidationFieldLabel(key) }))
   }
   return cents
 }
@@ -214,14 +216,14 @@ function optionalRate(input: Input, key: string): number | null {
     return null
   }
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1000) {
-    throw new ValidationError(`${getValidationFieldLabel(key)} debe estar entre 0 y 1000.`)
+    throw new ValidationError(t('validation.rateRange', { p0: getValidationFieldLabel(key) }))
   }
   return Math.round(value * 10_000) / 10_000
 }
 
 function parseBody(body?: string): Input {
   if (!body) {
-    throw new ValidationError('El cuerpo de la solicitud es obligatorio.')
+    throw new ValidationError(t('validation.aRequestBodyIsRequired'))
   }
   try {
     const parsed: unknown = JSON.parse(body)
@@ -230,7 +232,7 @@ function parseBody(body?: string): Input {
     }
     return parsed as Input
   } catch {
-    throw new ValidationError('El cuerpo de la solicitud no contiene JSON valido.')
+    throw new ValidationError(t('validation.theRequestBodyDoesNotContainValidJson'))
   }
 }
 
@@ -247,7 +249,7 @@ function requireEntity(db: Database.Database, table: string, id: number): DbRow 
   }
   const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id) as DbRow | undefined
   if (!row) {
-    throw new NotFoundError('El registro solicitado no existe.')
+    throw new NotFoundError(t('validation.theRequestedRecordDoesNotExist'))
   }
   return row
 }
@@ -320,7 +322,7 @@ function mapTransaction(row: DbRow): Record<string, unknown> {
     currencyId: toNumber(row.currency_id),
     type: row.type,
     amount: fromCents(row.amount_cents),
-    description: row.description ?? null,
+    description: transactionDescription(row.source_type, row.description) ?? null,
     transactionDate: row.transaction_date,
     notes: row.notes ?? null,
     isMsi: toBoolean(row.is_msi),
@@ -506,17 +508,17 @@ function mapFixedExpensePayment(row: DbRow): Record<string, unknown> {
 }
 
 function mapReminder(row: DbRow): Record<string, unknown> {
+  const isAutomatic = toBoolean(row.is_automatic)
   return {
     id: toNumber(row.id),
-    title: row.title,
-    description: row.description ?? null,
+    ...reminderText(isAutomatic, row.reference_type, String(row.title), row.description == null ? null : String(row.description)),
     reminderDate: row.reminder_date,
     type: row.type,
     referenceId: toNullableNumber(row.reference_id),
     referenceType: row.reference_type ?? null,
     isRead: toBoolean(row.is_read),
     isDismissed: toBoolean(row.is_dismissed),
-    isAutomatic: toBoolean(row.is_automatic),
+    isAutomatic,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -650,7 +652,7 @@ function getInstrument(db: Database.Database, id: number, requireActive = true):
     WHERE id = ? AND (? = 0 OR is_active = 1)
   `).get(id, Number(requireActive))
   if (!row) {
-    throw new ValidationError('El instrumento seleccionado no existe o esta inactivo.')
+    throw new ValidationError(t('validation.theSelectedInstrumentDoesNotExistOrIs'))
   }
   return row as InstrumentRow
 }
@@ -738,7 +740,7 @@ function validateCategoryLinks(
   if (categoryId !== null) {
     const category = db.prepare('SELECT id FROM categories WHERE id = ? AND is_active = 1').get(categoryId)
     if (!category) {
-      throw new ValidationError('La categoria seleccionada no existe o esta inactiva.')
+      throw new ValidationError(t('validation.theSelectedCategoryDoesNotExistOrIs'))
     }
   }
   if (subcategoryId !== null) {
@@ -746,7 +748,7 @@ function validateCategoryLinks(
       'SELECT category_id FROM subcategories WHERE id = ? AND is_active = 1',
     ).get(subcategoryId) as { category_id: number } | undefined
     if (!subcategory || categoryId === null || subcategory.category_id !== categoryId) {
-      throw new ValidationError('La subcategoria no pertenece a la categoria seleccionada.')
+      throw new ValidationError(t('validation.theSubcategoryDoesNotBelongToTheSelected'))
     }
   }
 }
@@ -756,12 +758,12 @@ function safeError(error: unknown): string {
     return error.message
   }
   if (error instanceof Error && error.message.includes('UNIQUE constraint failed')) {
-    return 'Ya existe un registro con esos datos.'
+    return t('validation.aRecordWithTheseDetailsAlreadyExists')
   }
   if (error instanceof Error && error.message.includes('FOREIGN KEY constraint failed')) {
-    return 'La operacion no puede completarse porque el registro esta en uso.'
+    return t('validation.thisOperationCannotBeCompletedBecauseTheRecord')
   }
-  return 'No se pudo completar la operacion en la base de datos local.'
+  return t('validation.theLocalDatabaseOperationCouldNotBeCompleted')
 }
 
 function listBanks(db: Database.Database): Record<string, unknown>[] {
@@ -820,14 +822,14 @@ function validateInstrument(body: Input): {
   const type = requiredEnum(body, 'type', INSTRUMENT_TYPES)
   const lastFour = optionalString(body, 'lastFour', 4)
   if (lastFour && !LAST_FOUR.test(lastFour)) {
-    throw new ValidationError('Ingresa exactamente cuatro números en los últimos dígitos.')
+    throw new ValidationError(t('validation.enterExactlyFourDigits'))
   }
   const creditLimit = type === 'credit_card' ? optionalMoneyToCents(body, 'creditLimit') : null
   const currentBalance = type === 'credit_card'
     ? (optionalMoneyToCents(body, 'currentBalance') ?? 0)
     : null
   if (type === 'credit_card' && creditLimit === null) {
-    throw new ValidationError('El límite de crédito es obligatorio para tarjetas de crédito.')
+    throw new ValidationError(t('validation.aCreditLimitIsRequiredForCreditCards'))
   }
   return {
     bankId: requiredInteger(body, 'bankId'),
@@ -858,19 +860,19 @@ function saveInstrument(db: Database.Database, body: Input, id?: number): Record
   const input = validateInstrument(body)
   const bank = db.prepare('SELECT id FROM banks WHERE id = ? AND is_active = 1').get(input.bankId)
   if (!bank) {
-    throw new ValidationError('El banco seleccionado no existe o esta inactivo.')
+    throw new ValidationError(t('validation.theSelectedBankDoesNotExistOrIs'))
   }
   const currency = db.prepare('SELECT id FROM currencies WHERE id = ?').get(input.currencyId)
   if (!currency) {
-    throw new ValidationError('La moneda seleccionada no existe.')
+    throw new ValidationError(t('validation.theSelectedCurrencyDoesNotExist'))
   }
   if (input.linkedAccountId !== null) {
     if (id === input.linkedAccountId) {
-      throw new ValidationError('Una tarjeta de debito no puede vincularse consigo misma.')
+      throw new ValidationError(t('validation.aDebitCardCannotBeLinkedToItself'))
     }
     const linked = getInstrument(db, input.linkedAccountId)
     if (linked.type !== 'account' || toNumber(linked.currency_id) !== input.currencyId) {
-      throw new ValidationError('La tarjeta de debito debe vincularse a una cuenta activa de la misma moneda.')
+      throw new ValidationError(t('validation.theDebitCardMustBeLinkedToAn'))
     }
     input.currentAmount = 0
   }
@@ -893,7 +895,7 @@ function saveInstrument(db: Database.Database, body: Input, id?: number): Record
         || toNumber(existing.currency_id) !== input.currencyId
         || toNullableNumber(existing.linked_account_id) !== input.linkedAccountId
       ) {
-        throw new ValidationError('No se puede cambiar tipo, moneda o cuenta vinculada con movimientos registrados.')
+        throw new ValidationError(t('validation.theTypeCurrencyOrLinkedAccountCannotBe'))
       }
       if (
         (
@@ -906,7 +908,7 @@ function saveInstrument(db: Database.Database, body: Input, id?: number): Record
           && input.currentAmount !== toNullableNumber(existing.current_amount_cents)
         )
       ) {
-        throw new ValidationError('Usa la accion Conciliar para modificar un saldo con historial.')
+        throw new ValidationError(t('validation.useReconcileToAdjustABalanceWithTransaction'))
       }
       input.currentBalance = toNullableNumber(existing.current_balance_cents)
       input.currentAmount = toNullableNumber(existing.current_amount_cents)
@@ -992,7 +994,7 @@ function reconcileInstrument(
     : toNumber(balanceInstrument.current_amount_cents)
   const delta = actualCents - currentCents
   if (delta === 0) {
-    throw new ValidationError('El saldo capturado ya coincide con el saldo registrado.')
+    throw new ValidationError(t('validation.theEnteredBalanceAlreadyMatchesTheRecordedBalance'))
   }
   const type: 'expense' | 'income' = balanceInstrument.type === 'credit_card'
     ? (delta > 0 ? 'expense' : 'income')
@@ -1064,7 +1066,7 @@ function saveCategory(db: Database.Database, body: Input, id?: number): Record<s
   if (id) {
     const existing = requireEntity(db, 'categories', id)
     if (toBoolean(existing.is_system)) {
-      throw new ValidationError('Las categorias del sistema no se pueden editar.')
+      throw new ValidationError(t('validation.systemCategoriesCannotBeEdited'))
     }
     db.prepare(`
       UPDATE categories
@@ -1084,7 +1086,7 @@ function saveCategory(db: Database.Database, body: Input, id?: number): Record<s
 function deleteCategory(db: Database.Database, id: number): { id: number } {
   requireEntity(db, 'categories', id)
   if (!categoryCanDelete(db, id)) {
-    throw new ValidationError('La categoria es del sistema o tiene movimientos relacionados.')
+    throw new ValidationError(t('validation.theCategoryIsManagedByTheSystemOr'))
   }
   db.prepare('UPDATE categories SET is_active = 0, updated_at = datetime(\'now\') WHERE id = ?').run(id)
   db.prepare('UPDATE subcategories SET is_active = 0, updated_at = datetime(\'now\') WHERE category_id = ?').run(id)
@@ -1106,13 +1108,13 @@ function saveSubcategory(db: Database.Database, body: Input, id?: number): Recor
   const categoryId = requiredInteger(body, 'categoryId')
   const category = db.prepare('SELECT id FROM categories WHERE id = ? AND is_active = 1').get(categoryId)
   if (!category) {
-    throw new ValidationError('La categoria seleccionada no existe o esta inactiva.')
+    throw new ValidationError(t('validation.theSelectedCategoryDoesNotExistOrIs'))
   }
   const name = requiredString(body, 'name', 100)
   const iconName = optionalString(body, 'iconName', 50)
   const isActive = requiredBoolean(body, 'isActive', true)
   if (iconName && !ICON_NAME.test(iconName)) {
-    throw new ValidationError('El nombre del icono solo admite letras y números.')
+    throw new ValidationError(t('validation.theIconNameAcceptsOnlyLettersAndNumbers'))
   }
   if (id) {
     requireEntity(db, 'subcategories', id)
@@ -1141,7 +1143,7 @@ function deleteSubcategory(db: Database.Database, id: number): { id: number } {
       (SELECT COUNT(*) FROM family_expenses WHERE subcategory_id = ?) AS total
   `).get(id, id, id, id) as { total: number }
   if (used.total > 0) {
-    throw new ValidationError('La subcategoria tiene movimientos relacionados.')
+    throw new ValidationError(t('validation.theSubcategoryHasAssociatedTransactions'))
   }
   db.prepare('UPDATE subcategories SET is_active = 0, updated_at = datetime(\'now\') WHERE id = ?').run(id)
   return { id }
@@ -1179,19 +1181,19 @@ function validateTransaction(db: Database.Database, body: Input): {
   if (categoryId !== null) {
     const category = db.prepare('SELECT type FROM categories WHERE id = ?').get(categoryId) as { type: string }
     if (category.type !== 'both' && category.type !== type) {
-      throw new ValidationError('La categoria seleccionada no corresponde al tipo de movimiento.')
+      throw new ValidationError(t('validation.theSelectedCategoryDoesNotMatchTheTransaction'))
     }
   }
   const amountCents = moneyToCents(body.amount, 'amount')
   const isMsi = requiredBoolean(body, 'isMsi', false)
   const msiMonths = isMsi ? requiredInteger(body, 'msiMonths', 2) : null
   if (isMsi && (type !== 'expense' || instrument.type !== 'credit_card')) {
-    throw new ValidationError('MSI solo admite compras con tarjeta de crédito.')
+    throw new ValidationError(t('validation.interestFreeInstallmentsAreOnlyAvailableForCredit'))
   }
   const transactionDate = requiredDate(body, 'transactionDate')
   const currencyId = requiredInteger(body, 'currencyId')
   if (currencyId !== toNumber(instrument.currency_id)) {
-    throw new ValidationError('La moneda del movimiento debe coincidir con la del instrumento.')
+    throw new ValidationError(t('validation.theTransactionCurrencyMustMatchTheInstrumentCurrency'))
   }
   return {
     instrumentId,
@@ -1242,7 +1244,7 @@ function listTransactions(db: Database.Database, url: URL): Record<string, unkno
   } else if (types.length) {
     add('0 = 1')
   }
-  if (search && search.length > 255) throw new ValidationError('La búsqueda no puede superar 255 caracteres.')
+  if (search && search.length > 255) throw new ValidationError(t('validation.searchTermsCannotExceed255Characters'))
   if (search) {
     const searchValue = `%${search}%`
     add(
@@ -1255,7 +1257,7 @@ function listTransactions(db: Database.Database, url: URL): Record<string, unkno
     )
   }
   if (autoAdjustmentsOnly !== null && autoAdjustmentsOnly !== 'true') {
-    throw new ValidationError('El filtro de ajustes automáticos debe estar activado.')
+    throw new ValidationError(t('validation.enableTheAutomaticAdjustmentsFilter'))
   }
   if (autoAdjustmentsOnly === 'true') {
     add(automaticAdjustmentClause, `${AUTO_ADJUSTMENT_NOTE_PREFIX}%`, AUTO_ADJUSTMENT_DESCRIPTION)
@@ -1350,13 +1352,16 @@ function saveTransaction(
     if (id) {
       const previous = requireEntity(db, 'transactions', id)
       if (previous.source_type === 'loan_interest') {
-        throw new ValidationError('El interes se corrige revirtiendo el pago del prestamo.')
+        throw new ValidationError(t('validation.toCorrectInterestReverseTheLoanPayment'))
       }
       if (previous.source_type === 'opening_balance') {
-        throw new ValidationError('El saldo inicial es un asiento protegido del instrumento.')
+        throw new ValidationError(t('validation.theOpeningBalanceIsAProtectedEntryFor'))
       }
       if (previous.source_type === 'fixed_expense') {
-        throw new ValidationError('Modifica este movimiento desde el pago del gasto fijo.')
+        throw new ValidationError(t('validation.editThisTransactionThroughTheFixedExpensePayment'))
+      }
+      if (input.description === transactionDescription(previous.source_type, previous.description)) {
+        input.description = previous.description as string | null
       }
       input.sourceType ??= previous.source_type as string | null
       input.sourceId ??= toNullableNumber(previous.source_id)
@@ -1416,10 +1421,10 @@ function deleteTransaction(db: Database.Database, id: number): { id: number } {
   const operation = db.transaction(() => {
     const row = requireEntity(db, 'transactions', id)
     if (row.source_type === 'loan_interest') {
-      throw new ValidationError('El interes se elimina revirtiendo el pago del prestamo.')
+      throw new ValidationError(t('validation.toRemoveInterestReverseTheLoanPayment'))
     }
     if (row.source_type === 'opening_balance') {
-      throw new ValidationError('El saldo inicial es un asiento protegido del instrumento.')
+      throw new ValidationError(t('validation.theOpeningBalanceIsAProtectedEntryFor'))
     }
     if (row.source_type === 'fixed_expense' && row.source_id) {
       db.prepare(`
@@ -1449,16 +1454,16 @@ function duplicateTransactionToFamily(db: Database.Database, id: number): Record
   return db.transaction(() => {
     const row = requireEntity(db, 'transactions', id)
     if (row.type !== 'expense' || row.source_type != null) {
-      throw new ValidationError('Solo se pueden duplicar en Familia los gastos manuales.')
+      throw new ValidationError(t('validation.onlyManualExpensesCanBeCopiedToFamily'))
     }
     if (toNumber(row.currency_id) !== 1) {
-      throw new ValidationError('Los gastos de Familia deben estar en MXN.')
+      throw new ValidationError(t('validation.familyExpensesMustBeInMxn'))
     }
     const expense = saveFamilyExpense(db, {
       categoryId: row.category_id,
       subcategoryId: row.subcategory_id,
       amount: fromCents(row.amount_cents),
-      description: row.description || 'Gasto duplicado de Movimientos',
+      description: row.description || t('generated.expenseCopiedFromTransactions'),
       expenseDate: row.transaction_date,
       notes: row.notes,
     })
@@ -1490,7 +1495,7 @@ function validateFamilyExpense(db: Database.Database, body: Input): {
   if (categoryId !== null) {
     const category = db.prepare('SELECT type FROM categories WHERE id = ?').get(categoryId) as { type: string }
     if (category.type !== 'expense' && category.type !== 'both') {
-      throw new ValidationError('La categoria seleccionada no corresponde a un gasto.')
+      throw new ValidationError(t('validation.theSelectedCategoryIsNotAnExpenseCategory'))
     }
   }
   return {
@@ -1520,7 +1525,7 @@ function listFamilyExpenses(db: Database.Database, url: URL): Record<string, unk
     params.push(...categoryIds)
   }
   if (search) {
-    if (search.length > 100) throw new ValidationError('La busqueda no puede exceder 100 caracteres.')
+    if (search.length > 100) throw new ValidationError(t('validation.searchTermsCannotExceed100Characters'))
     clauses.push('(fe.description LIKE ? OR fe.notes LIKE ?)')
     params.push(`%${search}%`, `%${search}%`)
   }
@@ -1574,17 +1579,17 @@ function getFamilyDashboard(db: Database.Database, month: string): Record<string
     WHERE expense_date >= ? AND expense_date < ?
   `).get(start, end) as { total: number; expense_count: number }
   const categories = db.prepare(`
-    SELECT COALESCE(c.name, 'Sin categoria') AS category, SUM(fe.amount_cents) AS total
+    SELECT c.name AS category, SUM(fe.amount_cents) AS total
     FROM family_expenses fe
     LEFT JOIN categories c ON c.id = fe.category_id
     WHERE fe.expense_date >= ? AND fe.expense_date < ?
-    GROUP BY COALESCE(c.name, 'Sin categoria')
+    GROUP BY c.name
     ORDER BY total DESC
-  `).all(start, end) as Array<{ category: string; total: number }>
+  `).all(start, end) as Array<{ category: string | null; total: number }>
   const monthlyTrend = Array.from({ length: 6 }, (_, index) => {
     const trendStart = addMonths(start, index - 5)
     const date = new Date(`${trendStart}T00:00:00Z`)
-    const label = new Intl.DateTimeFormat('es-MX', {
+    const label = new Intl.DateTimeFormat(getLocale(), {
       month: 'short',
       year: '2-digit',
       timeZone: 'UTC',
@@ -1605,7 +1610,7 @@ function getFamilyDashboard(db: Database.Database, month: string): Record<string
       expenseCount,
       averageExpense: expenseCount > 0 ? Math.round(toNumber(summary.total) / expenseCount) / 100 : 0,
     },
-    expensesByCategory: categories.map((row) => ({ category: row.category, total: toNumber(row.total) / 100 })),
+    expensesByCategory: categories.map((row) => ({ category: row.category ?? t('common.noCategory'), total: toNumber(row.total) / 100 })),
     monthlyTrend,
   }
 }
@@ -1919,7 +1924,7 @@ function saveStatement(db: Database.Database, body: Input, id?: number): Record<
     const instrumentId = requiredInteger(body, 'instrumentId')
     const instrument = getInstrument(db, instrumentId)
     if (instrument.type !== 'credit_card') {
-      throw new ValidationError('Los estados de cuenta solo aplican a tarjetas de credito.')
+      throw new ValidationError(t('validation.statementsAreOnlyAvailableForCreditCards'))
     }
     const cutOffDate = requiredDate(body, 'cutOffDate')
     const paymentDueDate = optionalDate(body, 'paymentDueDate')
@@ -1946,7 +1951,7 @@ function deleteStatement(db: Database.Database, id: number): { id: number } {
       SELECT 1 FROM statement_payment_allocations WHERE statement_id = ? LIMIT 1
     `).get(id)
     if (linked) {
-      throw new ValidationError('No se puede eliminar un estado de cuenta con pagos relacionados.')
+      throw new ValidationError(t('validation.aStatementWithAssociatedPaymentsCannotBeDeleted'))
     }
     db.prepare('DELETE FROM credit_card_statements WHERE id = ?').run(id)
     refreshInstrumentStatements(db, toNumber(statement.instrument_id))
@@ -1973,7 +1978,7 @@ function applyTransferImpact(
   source = getBalanceInstrument(db, source)
   destination = getBalanceInstrument(db, destination)
   if (source.type !== 'account' && source.type !== 'debit_card') {
-    throw new ValidationError('El origen de una transferencia debe ser una cuenta o tarjeta de debito.')
+    throw new ValidationError(t('validation.aTransferMustComeFromAnAccountOr'))
   }
   const sourceAmount = toNumber(source.current_amount_cents) - amountCents * direction
   db.prepare(`
@@ -2016,24 +2021,24 @@ function validateTransfer(db: Database.Database, body: Input, transferId?: numbe
   const sourceId = requiredInteger(body, 'sourceInstrumentId')
   const destinationId = requiredInteger(body, 'destinationInstrumentId')
   if (sourceId === destinationId) {
-    throw new ValidationError('El origen y el destino deben ser diferentes.')
+    throw new ValidationError(t('validation.theSourceAndDestinationMustBeDifferent'))
   }
   const source = getInstrument(db, sourceId)
   const destination = getInstrument(db, destinationId)
   const sourceBalanceInstrument = getBalanceInstrument(db, source)
   const destinationBalanceInstrument = getBalanceInstrument(db, destination)
   if (sourceBalanceInstrument.id === destinationBalanceInstrument.id) {
-    throw new ValidationError('El origen y el destino representan la misma cuenta.')
+    throw new ValidationError(t('validation.theSourceAndDestinationReferToTheSame'))
   }
   if (source.type !== 'account' && source.type !== 'debit_card') {
-    throw new ValidationError('El origen debe ser una cuenta o tarjeta de debito.')
+    throw new ValidationError(t('validation.theSourceMustBeAnAccountOrDebit'))
   }
   const type = requiredEnum(body, 'type', TRANSFER_TYPES)
   if (type === 'card_payment' && destination.type !== 'credit_card') {
-    throw new ValidationError('Un pago de tarjeta debe tener una tarjeta de crédito como destino.')
+    throw new ValidationError(t('validation.aCardPaymentMustGoToACredit'))
   }
   if (destination.type === 'credit_card' && type !== 'card_payment') {
-    throw new ValidationError('Los movimientos hacia una tarjeta deben registrarse como pagos de tarjeta.')
+    throw new ValidationError(t('validation.transfersToACreditCardMustBeRecorded'))
   }
   const amountCents = moneyToCents(body.amount, 'amount')
   if (type === 'card_payment') {
@@ -2056,10 +2061,10 @@ function validateTransfer(db: Database.Database, body: Input, transferId?: numbe
       }
     }
     if (amountCents > payableBalance) {
-      throw new ValidationError('El abono no puede superar el saldo actual de la tarjeta.')
+      throw new ValidationError(t('validation.thePaymentCannotExceedTheCurrentCardBalance'))
     }
     if (amountCents > sourceAvailable) {
-      throw new ValidationError('La cuenta de origen no tiene saldo suficiente para este abono.')
+      throw new ValidationError(t('validation.theSourceAccountHasInsufficientFundsForThis'))
     }
   }
   const transferDate = requiredDate(body, 'transferDate')
@@ -2067,7 +2072,7 @@ function validateTransfer(db: Database.Database, body: Input, transferId?: numbe
   if (statementId !== null) {
     const statement = requireEntity(db, 'credit_card_statements', statementId)
     if (toNumber(statement.instrument_id) !== destinationId) {
-      throw new ValidationError('El estado de cuenta no pertenece a la tarjeta de destino.')
+      throw new ValidationError(t('validation.theStatementDoesNotBelongToTheDestination'))
     }
   }
   const loanId = optionalInteger(body, 'loanId')
@@ -2079,10 +2084,10 @@ function validateTransfer(db: Database.Database, body: Input, transferId?: numbe
     currencyId !== toNumber(sourceBalanceInstrument.currency_id)
     || currencyId !== toNumber(destinationBalanceInstrument.currency_id)
   ) {
-    throw new ValidationError('Las transferencias solo se permiten entre instrumentos de la misma moneda.')
+    throw new ValidationError(t('validation.transfersRequireInstrumentsInTheSameCurrency'))
   }
   if (type === 'loan_payment' && loanId === null) {
-    throw new ValidationError('Un pago de prestamo debe indicar el prestamo relacionado.')
+    throw new ValidationError(t('validation.aLoanPaymentMustSpecifyTheAssociatedLoan'))
   }
   return {
     sourceId,
@@ -2211,30 +2216,30 @@ function validateLoan(db: Database.Database, body: Input): {
   const fixedPaymentCents = optionalMoneyToCents(body, 'fixedPayment')
   const annualRate = optionalRate(body, 'annualRate')
   if (paymentType === 'fixed' && fixedPaymentCents === null) {
-    throw new ValidationError('El pago fijo es obligatorio para préstamos de pago fijo.')
+    throw new ValidationError(t('validation.aFixedPaymentAmountIsRequiredForFixed'))
   }
   if (paymentType === 'variable' && annualRate === null) {
-    throw new ValidationError('La tasa anual es obligatoria para préstamos de tasa variable.')
+    throw new ValidationError(t('validation.anAnnualRateIsRequiredForVariableRate'))
   }
   const paymentDay = paymentFrequency === 'weekly' ? null : optionalInteger(body, 'paymentDay', 1, 31)
   const secondPaymentDay = paymentFrequency === 'biweekly'
     ? optionalInteger(body, 'secondPaymentDay', 1, 31)
     : null
   if (paymentFrequency === 'biweekly' && (paymentDay === null) !== (secondPaymentDay === null)) {
-    throw new ValidationError('Un prestamo quincenal con dias fijos requiere ambos dias de pago.')
+    throw new ValidationError(t('validation.aTwiceMonthlyLoanWithFixedDatesRequires'))
   }
   if (paymentDay !== null && secondPaymentDay !== null && paymentDay >= secondPaymentDay) {
-    throw new ValidationError('El segundo dia de pago quincenal debe ser posterior al primero.')
+    throw new ValidationError(t('validation.theSecondTwiceMonthlyPaymentDayMustBe'))
   }
   const instrumentId = optionalInteger(body, 'instrumentId')
   const currencyId = requiredInteger(body, 'currencyId')
   if (instrumentId !== null) {
     const instrument = getInstrument(db, instrumentId)
     if (instrument.type === 'credit_card') {
-      throw new ValidationError('El instrumento de pago del prestamo debe ser una cuenta o debito.')
+      throw new ValidationError(t('validation.theLoanMustBePaidFromAnAccount'))
     }
     if (currencyId !== toNumber(instrument.currency_id)) {
-      throw new ValidationError('La moneda del prestamo debe coincidir con la cuenta de pago.')
+      throw new ValidationError(t('validation.theLoanCurrencyMustMatchThePaymentAccount'))
     }
   }
   return {
@@ -2320,7 +2325,7 @@ function rebuildLoanSchedule(
       ? (fixedPaymentCents ?? 0)
       : variablePayment
     if (paymentType === 'fixed' && requestedPayment <= interest) {
-      throw new ValidationError('El pago fijo debe ser mayor al interes inicial del periodo.')
+      throw new ValidationError(t('validation.theFixedPaymentMustExceedTheInitialInterest'))
     }
     const equalPrincipal = Math.round(originalAmountCents / totalInstallments)
     const principal = installment === totalInstallments
@@ -2366,7 +2371,7 @@ function rebuildRemainingLoanSchedule(db: Database.Database, loanId: number): vo
   pending.forEach((payment, index) => {
     const interest = Math.round(remaining * periodRate)
     if (paymentType === 'fixed' && fixedPayment <= interest) {
-      throw new ValidationError('El pago fijo ya no cubre el interes del saldo pendiente del periodo.')
+      throw new ValidationError(t('validation.theFixedPaymentNoLongerCoversTheInterest'))
     }
     const principal = index === pending.length - 1
       ? remaining
@@ -2397,7 +2402,7 @@ function saveLoan(db: Database.Database, body: Input, id?: number): Record<strin
           || toNullableNumber(previous.payment_day) !== input.paymentDay
           || toNullableNumber(previous.second_payment_day) !== input.secondPaymentDay
         ) {
-          throw new ValidationError('No se pueden cambiar los terminos de un prestamo con pagos registrados.')
+          throw new ValidationError(t('validation.loanTermsCannotBeChangedOncePaymentsAre'))
         }
         db.prepare(`
           UPDATE loans
@@ -2473,7 +2478,7 @@ function reconcileLoan(
     const loan = requireEntity(db, 'loans', loanId)
     const currentRemainingCents = toNumber(loan.remaining_amount_cents)
     if (actualRemainingCents === currentRemainingCents) {
-      throw new ValidationError('El saldo capturado ya coincide con el saldo pendiente registrado.')
+      throw new ValidationError(t('validation.theEnteredBalanceAlreadyMatchesTheRecordedOutstanding'))
     }
 
     const pendingCount = db.prepare(`
@@ -2482,7 +2487,7 @@ function reconcileLoan(
       WHERE loan_id = ? AND is_paid = 0
     `).get(loanId) as { total: number }
     if (actualRemainingCents > 0 && pendingCount.total === 0) {
-      throw new ValidationError('El prestamo no tiene cuotas pendientes para recalcular.')
+      throw new ValidationError(t('validation.theLoanHasNoOutstandingInstallmentsToRecalculate'))
     }
 
     db.prepare(`
@@ -2533,17 +2538,17 @@ function payLoanInstallment(
       SELECT * FROM loan_payments WHERE loan_id = ? AND installment_num = ?
     `).get(loanId, installmentNum) as DbRow | undefined
     if (!payment) {
-      throw new NotFoundError('La cuota solicitada no existe.')
+      throw new NotFoundError(t('validation.theRequestedInstallmentDoesNotExist'))
     }
     if (toBoolean(payment.is_paid)) {
-      throw new ValidationError('La cuota ya esta pagada.')
+      throw new ValidationError(t('validation.theInstallmentHasAlreadyBeenPaid'))
     }
     const amountCents = body.amount === undefined
       ? toNumber(payment.amount_cents)
       : moneyToCents(body.amount, 'amount')
     const interestCents = toNumber(payment.interest_cents)
     if (amountCents <= interestCents) {
-      throw new ValidationError('El pago debe cubrir el interes y una parte del capital.')
+      throw new ValidationError(t('validation.thePaymentMustCoverTheInterestAndPart'))
     }
     const principalCents = Math.min(
       toNumber(loan.remaining_amount_cents),
@@ -2554,7 +2559,7 @@ function payLoanInstallment(
     if (affectsInstrumentBalance && instrumentId !== null) {
       const instrument = getInstrument(db, instrumentId)
       if (instrument.type === 'credit_card') {
-        throw new ValidationError('El pago del prestamo requiere una cuenta o tarjeta de debito.')
+        throw new ValidationError(t('validation.aLoanPaymentRequiresAnAccountOrDebit'))
       }
       const balanceInstrument = getBalanceInstrument(db, instrument)
       db.prepare(`
@@ -2624,7 +2629,7 @@ function undoLoanInstallment(
       SELECT * FROM loan_payments WHERE loan_id = ? AND installment_num = ?
     `).get(loanId, installmentNum) as DbRow | undefined
     if (!payment || !toBoolean(payment.is_paid)) {
-      throw new ValidationError('La cuota no esta pagada.')
+      throw new ValidationError(t('validation.theInstallmentHasNotBeenPaid'))
     }
     const instrumentId = toNullableNumber(loan.instrument_id)
     if (toBoolean(payment.affects_instrument_balance) && instrumentId !== null) {
@@ -2688,12 +2693,12 @@ function validateSubscription(db: Database.Database, body: Input): {
   if (categoryId !== null) {
     const category = requireEntity(db, 'categories', categoryId)
     if (category.type !== 'expense' && category.type !== 'both') {
-      throw new ValidationError('La suscripcion requiere una categoria de gasto.')
+      throw new ValidationError(t('validation.aSubscriptionRequiresAnExpenseCategory'))
     }
   }
   const currencyId = requiredInteger(body, 'currencyId')
   if (currencyId !== toNumber(instrument.currency_id)) {
-    throw new ValidationError('La moneda debe coincidir con la del instrumento.')
+    throw new ValidationError(t('validation.theCurrencyMustMatchTheInstrumentCurrency'))
   }
   return {
     name: requiredString(body, 'name', 150),
@@ -2871,7 +2876,7 @@ function saveRecurringIncome(
   const instrumentId = requiredInteger(body, 'instrumentId')
   const instrument = getInstrument(db, instrumentId)
   if (instrument.type === 'credit_card') {
-    throw new ValidationError('Un ingreso recurrente requiere una cuenta o tarjeta de debito.')
+    throw new ValidationError(t('validation.recurringIncomeRequiresAnAccountOrDebitCard'))
   }
   const categoryId = optionalInteger(body, 'categoryId')
   const subcategoryId = optionalInteger(body, 'subcategoryId')
@@ -2879,12 +2884,12 @@ function saveRecurringIncome(
   if (categoryId !== null) {
     const category = requireEntity(db, 'categories', categoryId)
     if (category.type !== 'income' && category.type !== 'both') {
-      throw new ValidationError('El ingreso recurrente requiere una categoria de ingreso.')
+      throw new ValidationError(t('validation.recurringIncomeRequiresAnIncomeCategory'))
     }
   }
   const currencyId = requiredInteger(body, 'currencyId')
   if (currencyId !== toNumber(instrument.currency_id)) {
-    throw new ValidationError('La moneda debe coincidir con la del instrumento.')
+    throw new ValidationError(t('validation.theCurrencyMustMatchTheInstrumentCurrency'))
   }
   const frequency = requiredEnum(body, 'frequency', RECURRING_INCOME_FREQUENCIES)
   const paymentDay = optionalInteger(body, 'paymentDay', 1, 31)
@@ -2892,13 +2897,13 @@ function saveRecurringIncome(
     ? optionalInteger(body, 'secondPaymentDay', 1, 31)
     : null
   if (frequency === 'biweekly' && (paymentDay === null) !== (secondPaymentDay === null)) {
-    throw new ValidationError('Un ingreso quincenal con dias fijos requiere ambos dias de pago.')
+    throw new ValidationError(t('validation.twiceMonthlyIncomeWithFixedDatesRequiresBoth'))
   }
   if (paymentDay !== null && secondPaymentDay !== null && paymentDay >= secondPaymentDay) {
-    throw new ValidationError('El segundo dia de pago quincenal debe ser posterior al primero.')
+    throw new ValidationError(t('validation.theSecondTwiceMonthlyPaymentDayMustBe'))
   }
   if (id === undefined && frequency === 'biweekly' && paymentDay === null && secondPaymentDay === null) {
-    throw new ValidationError('Define los dos dias de pago para un ingreso quincenal nuevo.')
+    throw new ValidationError(t('validation.setBothPaymentDaysForNewTwiceMonthly'))
   }
   const values = {
     name: requiredString(body, 'name', 150),
@@ -3029,7 +3034,7 @@ function saveSavingsGoal(
   if (instrumentId !== null) {
     const instrument = getInstrument(db, instrumentId)
     if (instrument.type === 'credit_card') {
-      throw new ValidationError('Una meta debe vincularse a una cuenta de ahorro.')
+      throw new ValidationError(t('validation.aGoalMustBeLinkedToASavings'))
     }
   }
   const values = {
@@ -3101,12 +3106,12 @@ function validateFixedExpense(db: Database.Database, body: Input): {
   if (categoryId !== null) {
     const category = requireEntity(db, 'categories', categoryId)
     if (category.type !== 'expense' && category.type !== 'both') {
-      throw new ValidationError('El gasto fijo requiere una categoria de gasto.')
+      throw new ValidationError(t('validation.aFixedExpenseRequiresAnExpenseCategory'))
     }
   }
   const currencyId = requiredInteger(body, 'currencyId')
   if (instrument && currencyId !== toNumber(instrument.currency_id)) {
-    throw new ValidationError('La moneda debe coincidir con la del instrumento.')
+    throw new ValidationError(t('validation.theCurrencyMustMatchTheInstrumentCurrency'))
   }
   return {
     name: requiredString(body, 'name', 150),
@@ -3201,7 +3206,7 @@ function saveFixedExpensePayment(
     if (paymentId) {
       const payment = requireEntity(db, 'fixed_expense_payments', paymentId)
       if (toNumber(payment.fixed_expense_id) !== fixedExpenseId) {
-        throw new ValidationError('El pago no pertenece al gasto fijo indicado.')
+        throw new ValidationError(t('validation.thePaymentDoesNotBelongToThisFixed'))
       }
       const transactionId = toNullableNumber(payment.transaction_id)
       if (transactionId !== null) {
@@ -3259,7 +3264,7 @@ function deleteFixedExpensePayment(
 ): { id: number } {
   const payment = requireEntity(db, 'fixed_expense_payments', paymentId)
   if (toNumber(payment.fixed_expense_id) !== fixedExpenseId) {
-    throw new ValidationError('El pago no pertenece al gasto fijo indicado.')
+    throw new ValidationError(t('validation.thePaymentDoesNotBelongToThisFixed'))
   }
   const operation = db.transaction(() => {
     const transactionId = toNullableNumber(payment.transaction_id)
@@ -3347,12 +3352,12 @@ function saveBudget(db: Database.Database, body: Input, id?: number): Record<str
     validateCategoryLinks(db, categoryId, null)
     const category = requireEntity(db, 'categories', categoryId)
     if (category.type !== 'expense' && category.type !== 'both') {
-      throw new ValidationError('El presupuesto requiere una categoria de gasto.')
+      throw new ValidationError(t('validation.aBudgetRequiresAnExpenseCategory'))
     }
   }
   const currencyId = requiredInteger(body, 'currencyId')
   if (!db.prepare('SELECT id FROM currencies WHERE id = ?').get(currencyId)) {
-    throw new ValidationError('La moneda seleccionada no existe.')
+    throw new ValidationError(t('validation.theSelectedCurrencyDoesNotExist'))
   }
   const amountCents = moneyToCents(body.amount, 'amount')
   const month = requiredInteger(body, 'month', 1, 12)
@@ -3414,7 +3419,11 @@ function mapSimulation(row: DbRow): Record<string, unknown> {
     description: row.description ?? null,
     simulationDate: row.simulation_date,
     snapshotJson: snapshot,
-    resultJson: result,
+    resultJson: {
+      ...result,
+      reasons: simulationMessagesForDisplay(result.reasons),
+      warnings: simulationMessagesForDisplay(result.warnings),
+    },
     input,
     isFavorable: row.is_favorable === null ? null : toBoolean(row.is_favorable),
     createdAt: row.created_at,
@@ -3439,16 +3448,16 @@ function saveSimulation(db: Database.Database, body: Input, id?: number): Record
   const loanMonths = optionalInteger(body, 'loanMonths', 1, 600)
   const annualRate = optionalRate(body, 'annualRate')
   if (scenarioType === 'msi' && msiMonths === null) {
-    throw new ValidationError('La simulación MSI requiere un número entero de meses desde 2.')
+    throw new ValidationError(t('validation.enterAWholeNumberOfAtLeast2'))
   }
   if (scenarioType === 'msi' && instrument?.type !== 'credit_card') {
-    throw new ValidationError('La simulacion MSI requiere una tarjeta de credito.')
+    throw new ValidationError(t('validation.theInterestFreeInstallmentSimulationRequiresACredit'))
   }
   if (scenarioType === 'loan' && annualRate === null) {
-    throw new ValidationError('La simulacion de prestamo requiere una tasa anual.')
+    throw new ValidationError(t('validation.theLoanSimulationRequiresAnAnnualRate'))
   }
   if (scenarioType === 'loan' && !loanMonths) {
-    throw new ValidationError('La simulacion de prestamo requiere el numero de meses.')
+    throw new ValidationError(t('validation.theLoanSimulationRequiresATermInMonths'))
   }
   const creditUtilizationWarningThreshold = optionalInteger(body, 'creditUtilizationWarningThreshold', 1, 100) ?? 50
   const summary = getDashboardSummary(db)
@@ -3605,15 +3614,19 @@ function saveReminder(db: Database.Database, body: Input, id?: number): Record<s
   const isRead = requiredBoolean(body, 'isRead', false)
   const isDismissed = requiredBoolean(body, 'isDismissed', false)
   if (id) {
-    requireEntity(db, 'reminders', id)
+    const previous = requireEntity(db, 'reminders', id)
+    const previousTitle = String(previous.title)
+    const previousDescription = previous.description == null ? null : String(previous.description)
+    const shown = reminderText(toBoolean(previous.is_automatic), previous.reference_type, previousTitle, previousDescription)
     db.prepare(`
       UPDATE reminders
       SET title = ?, description = ?, reminder_date = ?, type = ?, reference_id = ?,
           reference_type = ?, is_read = ?, is_dismissed = ?, updated_at = datetime('now')
       WHERE id = ?
     `).run(
-      title, description, reminderDate, type, referenceId, referenceType,
-      Number(isRead), Number(isDismissed), id,
+      title === shown.title ? previousTitle : title,
+      description === shown.description ? previousDescription : description,
+      reminderDate, type, referenceId, referenceType, Number(isRead), Number(isDismissed), id,
     )
   } else {
     const result = db.prepare(`
@@ -3887,7 +3900,7 @@ function getDashboardUpcomingCommitments(db: Database.Database): Record<string, 
   for (const payment of cardPayments) {
     commitments.push({
       id: `card-payment-${payment.id}`,
-      name: `Pago de tarjeta: ${payment.name}`,
+      name: t('generated.cardPayment', { name: payment.name }),
       date: payment.payment_due_date,
       amountCents: toNumber(payment.amount_cents),
       type: 'card_payment',
@@ -3947,13 +3960,13 @@ function getSidebarPreferences(db: Database.Database): SidebarPreferences {
 
 function saveSidebarPreference(db: Database.Database, body: Input): SidebarPreferences {
   if (Object.keys(body).some((key) => key !== 'groupId' && key !== 'collapsed')) {
-    throw new ValidationError('La preferencia del menú contiene campos no permitidos.')
+    throw new ValidationError(t('validation.theMenuPreferenceContainsUnsupportedFields'))
   }
   if (!SIDEBAR_GROUP_IDS.some((groupId) => groupId === body.groupId)) {
-    throw new ValidationError('La sección del menú no es válida.')
+    throw new ValidationError(t('validation.theMenuSectionIsInvalid'))
   }
   if (typeof body.collapsed !== 'boolean') {
-    throw new ValidationError('El estado contraído del menú solo admite sí o no.')
+    throw new ValidationError(t('validation.theMenuCollapseSettingMustBeYesOr'))
   }
   db.prepare(`
     INSERT INTO app_metadata (key, value) VALUES (?, ?)
@@ -3966,7 +3979,7 @@ function saveDashboardPreferences(db: Database.Database, body: Input): Record<st
   const hasExpensePeriod = body.expensePeriod !== undefined
   const hasBalanceEvolutionPeriod = body.balanceEvolutionPeriod !== undefined
   if (!hasExpensePeriod && !hasBalanceEvolutionPeriod) {
-    throw new ValidationError('Se requiere al menos una preferencia del resumen.')
+    throw new ValidationError(t('validation.atLeastOneOverviewPreferenceIsRequired'))
   }
 
   const expensePeriod = hasExpensePeriod
@@ -3997,7 +4010,7 @@ function saveDashboardPreferences(db: Database.Database, body: Input): Record<st
 
 function getDashboardExpensesByCategory(db: Database.Database, period: string): Record<string, unknown>[] {
   if (!DASHBOARD_EXPENSE_PERIODS.has(period)) {
-    throw new ValidationError('El periodo de gastos no es valido.')
+    throw new ValidationError(t('validation.theExpensePeriodIsInvalid'))
   }
   const currentMonth = `${todayIso().slice(0, 7)}-01`
   const periods: Record<string, { start: string; end: string }> = {
@@ -4008,17 +4021,17 @@ function getDashboardExpensesByCategory(db: Database.Database, period: string): 
   }
   const selectedPeriod = periods[period]
   const rows = db.prepare(`
-    SELECT COALESCE(c.name, 'Sin categoria') AS category, SUM(t.amount_cents) AS total
+    SELECT c.name AS category, SUM(t.amount_cents) AS total
     FROM transactions t
     LEFT JOIN categories c ON c.id = t.category_id
     WHERE t.type = 'expense'
       AND COALESCE(t.source_type, '') <> 'opening_balance'
       AND t.transaction_date >= ?
       AND t.transaction_date < ?
-    GROUP BY COALESCE(c.name, 'Sin categoria')
+    GROUP BY c.name
     ORDER BY total DESC
-  `).all(selectedPeriod.start, selectedPeriod.end) as Array<{ category: string; total: number }>
-  return rows.map((row) => ({ category: row.category, total: row.total / 100 }))
+  `).all(selectedPeriod.start, selectedPeriod.end) as Array<{ category: string | null; total: number }>
+  return rows.map((row) => ({ category: row.category ?? t('common.noCategory'), total: row.total / 100 }))
 }
 
 function monthSequence(count: number, includeCurrent = true): Array<{ start: string; label: string }> {
@@ -4028,7 +4041,7 @@ function monthSequence(count: number, includeCurrent = true): Array<{ start: str
   for (let index = 0; index < count; index += 1) {
     const start = addMonths(current, firstOffset + index)
     const date = new Date(`${start}T00:00:00Z`)
-    const label = new Intl.DateTimeFormat('es-MX', {
+    const label = new Intl.DateTimeFormat(getLocale(), {
       month: 'short',
       year: '2-digit',
       timeZone: 'UTC',
@@ -4099,7 +4112,7 @@ function balanceEvolutionSequence(period: string): Array<{ date: string; label: 
   }
   const months = monthsByPeriod[period]
   if (!months) {
-    throw new ValidationError('El periodo de evolucion de saldo no es valido.')
+    throw new ValidationError(t('validation.theBalanceHistoryPeriodIsInvalid'))
   }
 
   const end = todayIso()
@@ -4108,7 +4121,7 @@ function balanceEvolutionSequence(period: string): Array<{ date: string; label: 
   for (let date = start; date < end; date = addDays(date, 5)) {
     points.push({
       date,
-      label: new Intl.DateTimeFormat('es-MX', {
+      label: new Intl.DateTimeFormat(getLocale(), {
         day: 'numeric',
         month: 'short',
         year: '2-digit',
@@ -4118,7 +4131,7 @@ function balanceEvolutionSequence(period: string): Array<{ date: string; label: 
   }
   points.push({
     date: end,
-    label: new Intl.DateTimeFormat('es-MX', {
+    label: new Intl.DateTimeFormat(getLocale(), {
       day: 'numeric',
       month: 'short',
       year: '2-digit',
@@ -4411,11 +4424,11 @@ function databaseInfo(db: Database.Database): DatabaseInfo {
 
 function requireId(match: RegExpMatchArray | null): number {
   if (!match) {
-    throw new NotFoundError('La ruta local solicitada no existe.')
+    throw new NotFoundError(t('validation.theRequestedLocalRouteDoesNotExist'))
   }
   const id = Number(match[1])
   if (!Number.isInteger(id) || id <= 0) {
-    throw new ValidationError('El identificador no es valido.')
+    throw new ValidationError(t('validation.theIdIsInvalid'))
   }
   return id
 }
@@ -4665,22 +4678,22 @@ function routeRequest(
   )
   if (reminderResult !== undefined) return reminderResult
 
-  throw new NotFoundError('La operacion local solicitada no existe.')
+  throw new NotFoundError(t('validation.theRequestedLocalOperationDoesNotExist'))
 }
 
 export function handleLocalRequest(payload: LocalRequestPayload): ApiResponse<unknown> {
   try {
     if (!payload || typeof payload !== 'object' || typeof payload.path !== 'string'
       || (payload.method !== undefined && typeof payload.method !== 'string')) {
-      throw new ValidationError('La solicitud local no es valida.')
+      throw new ValidationError(t('validation.theLocalRequestIsInvalid'))
     }
     const method = (payload.method ?? 'GET').toUpperCase()
     if (!new Set(['GET', 'POST', 'PUT', 'DELETE']).has(method)) {
-      throw new ValidationError('El metodo solicitado no esta permitido.')
+      throw new ValidationError(t('validation.theRequestedMethodIsNotAllowed'))
     }
     if (!payload.path.startsWith('/') || payload.path.length > MAX_FILTER_ROUTE_LENGTH
       || (payload.path.length > 500 && (method !== 'GET' || !MULTIPLE_FILTER_ROUTES.has(payload.path.split('?', 1)[0])))) {
-      throw new ValidationError('La ruta local no es valida.')
+      throw new ValidationError(t('validation.theLocalRouteIsInvalid'))
     }
     const db = getDatabase()
     const url = new URL(payload.path, 'local://finanzas')
@@ -4712,12 +4725,17 @@ export function runLocalMaintenance(): void {
 export function getDueReminderNotifications(): Array<{ id: number; title: string; body: string }> {
   const db = getDatabase()
   return (db.prepare(`
-    SELECT id, title, COALESCE(description, '') AS body
+    SELECT id, title, description, is_automatic, reference_type
     FROM reminders
     WHERE is_read = 0 AND is_dismissed = 0 AND reminder_date <= ?
     ORDER BY reminder_date, id
     LIMIT 10
-  `).all(todayIso()) as Array<{ id: number; title: string; body: string }>)
+  `).all(todayIso()) as Array<{
+    id: number; title: string; description: string | null; is_automatic: number; reference_type: string | null
+  }>).map((row) => {
+    const text = reminderText(Boolean(row.is_automatic), row.reference_type, row.title, row.description)
+    return { id: row.id, title: text.title, body: text.description ?? '' }
+  })
 }
 
 function escapeCsv(value: unknown): string {
@@ -4759,7 +4777,7 @@ function parseCsvRows(content: string): string[][] {
   row.push(current)
   if (row.some((value) => value.trim())) rows.push(row)
   if (quoted) {
-    throw new ValidationError('El CSV contiene una comilla sin cerrar.')
+    throw new ValidationError(t('validation.theCsvContainsAnUnclosedQuotationMark'))
   }
   return rows
 }
@@ -4804,12 +4822,12 @@ export function exportTransactionsCsv(): string {
 export function importTransactionsCsv(content: string): { imported: number; skipped: number } {
   const rows = parseCsvRows(content)
   if (rows.length < 2 || rows.length > 50_001) {
-    throw new ValidationError('El CSV debe contener entre 1 y 50000 movimientos.')
+    throw new ValidationError(t('validation.theCsvMustContain1To50000'))
   }
   const headers = rows[0]
   const requiredHeaders = ['date', 'type', 'amount', 'instrument_id']
   if (!requiredHeaders.every((header) => headers.includes(header))) {
-    throw new ValidationError('El CSV no contiene las columnas obligatorias.')
+    throw new ValidationError(t('validation.theCsvIsMissingRequiredColumns'))
   }
   const indexOf = (header: string): number => headers.indexOf(header)
   const db = getDatabase()

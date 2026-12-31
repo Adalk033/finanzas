@@ -1,3 +1,4 @@
+import type { Language } from '../i18n/catalog'
 import type { ApiResponse, DatabaseInfo } from './config'
 
 type LocalRequestPayload = {
@@ -27,6 +28,10 @@ type FileActionResult = {
 declare global {
   interface Window {
     localDatabase?: LocalDatabaseBridge
+    languagePreferences?: {
+      get: () => Promise<ApiResponse<Language>>
+      set: (language: Language) => Promise<ApiResponse<Language>>
+    }
   }
 }
 

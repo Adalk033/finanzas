@@ -6,6 +6,7 @@
     "outDir": "dist-electron",
     "rootDir": ".",
     "strict": true,
+    "resolveJsonModule": true,
     "skipLibCheck": true,
     "types": ["node"],
     "esModuleInterop": true,

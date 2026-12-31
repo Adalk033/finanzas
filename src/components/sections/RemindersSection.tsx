@@ -1,3 +1,4 @@
+import { t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { FormModal } from '../FormModal'
 import { useState, type SyntheticEvent } from 'react'
@@ -54,8 +55,8 @@ export function RemindersSection({
   return (
     <section className="card">
       <header className="card__header">
-        <h2 className="card__title">Recordatorios</h2>
-        <p className="card__subtitle">Gestiona alertas de pago, corte, suscripciones, prestamos y personalizadas.</p>
+        <h2 className="card__title">{t('navigation.reminders')}</h2>
+        <p className="card__subtitle">{t('reminders.manageAlertsForPaymentsStatementClosingDatesSubscriptions')}</p>
       </header>
 
       {reminderMessage ? <p className="message message--success">{reminderMessage}</p> : null}
@@ -64,50 +65,50 @@ export function RemindersSection({
       <div className="section-toolbar">
         <ActionButton className="button button--primary" type="button" onClick={() => { onReset(); setIsFormOpen(true) }}
           icon="plus"
-          label="Nuevo recordatorio"
+          label={t('common.newReminder')}
         />
       </div>
 
       <div className="section-stack">
         {isFormOpen || editingReminderId !== null ? (
-          <FormModal title={editingReminderId === null ? "Nuevo recordatorio" : "Editar recordatorio"} onClose={() => { onReset(); setIsFormOpen(false) }} error={reminderError} message={reminderMessage}>
-              <p className="mini-card__subtitle">Programa una alerta para no perder una fecha importante.</p>
+          <FormModal title={editingReminderId === null ? t('common.newReminder') : t('common.editReminder')} onClose={() => { onReset(); setIsFormOpen(false) }} error={reminderError} message={reminderMessage}>
+              <p className="mini-card__subtitle">{t('reminders.scheduleAnAlertForAnImportantDate')}</p>
           <form className="reminder-form" onSubmit={onSubmit}>
             <label className="reminder-form__field" htmlFor="reminderTitle">
-              <span>Título</span>
+              <span>{t('field.title')}</span>
               <input id="reminderTitle" className="form-grid__input" type="text" value={reminderForm.title} onChange={(event) => onReminderFormChange({ ...reminderForm, title: event.target.value })} />
             </label>
             <div className="reminder-form__row">
               <label className="reminder-form__field" htmlFor="reminderDate">
-                <span>Fecha</span>
+                <span>{t('common.date')}</span>
                 <input id="reminderDate" className="form-grid__input" type="date" value={reminderForm.reminderDate} onChange={(event) => onReminderFormChange({ ...reminderForm, reminderDate: event.target.value })} />
               </label>
               <label className="reminder-form__field" htmlFor="reminderType">
-                <span>Tipo</span>
+                <span>{t('field.type')}</span>
                 <select id="reminderType" className="form-grid__input" value={reminderForm.type} onChange={(event) => onReminderFormChange({ ...reminderForm, type: event.target.value as ReminderType })}>
-                  <option value="payment">Pago TDC</option>
-                  <option value="cutoff">Corte</option>
-                  <option value="subscription">Suscripción</option>
-                  <option value="loan">Préstamo</option>
-                  <option value="custom">Personalizado</option>
+                  <option value="payment">{t('common.creditCardPayment')}</option>
+                  <option value="cutoff">{t('common.statementClosing')}</option>
+                  <option value="subscription">{t('common.subscription')}</option>
+                  <option value="loan">{t('field.loan')}</option>
+                  <option value="custom">{t('common.custom')}</option>
                 </select>
               </label>
             </div>
             <label className="reminder-form__field" htmlFor="reminderDescription">
-              <span>Descripción <small>(opcional)</small></span>
+              <span>{t('field.description')}{' '}<small>{t('common.optional2')}</small></span>
               <textarea id="reminderDescription" className="form-grid__input" rows={3} value={reminderForm.description} onChange={(event) => onReminderFormChange({ ...reminderForm, description: event.target.value })} />
             </label>
             <details className="reminder-form__advanced">
-              <summary>Vincular a un registro <span>(opcional)</span></summary>
+              <summary>{t('common.linkToARecord')}{' '}<span>{t('common.optional2')}</span></summary>
               <div className="reminder-form__row">
                 <label className="reminder-form__field" htmlFor="reminderReferenceId">
-                  <span>Identificador de referencia</span>
+                  <span>{t('field.referenceId')}</span>
                   <NumberInput id="reminderReferenceId" className="form-grid__input" min={1} value={reminderForm.referenceId} emptyValue={null} onValueChange={(referenceId) => {
                     onReminderFormChange({ ...reminderForm, referenceId })
                   }} />
                 </label>
                 <label className="reminder-form__field" htmlFor="reminderReferenceType">
-                  <span>Tipo de referencia</span>
+                  <span>{t('field.referenceType')}</span>
                   <input id="reminderReferenceType" className="form-grid__input" type="text" value={reminderForm.referenceType} onChange={(event) => onReminderFormChange({ ...reminderForm, referenceType: event.target.value })} />
                 </label>
               </div>
@@ -115,9 +116,9 @@ export function RemindersSection({
             <div className="form-grid__actions">
               <ActionButton className="button button--primary" type="submit" disabled={!hasConfig || isRemindersLoading}
                 icon={editingReminderId === null ? 'save' : 'refresh'}
-                label={editingReminderId === null ? 'Guardar recordatorio' : 'Actualizar recordatorio'}
+                label={editingReminderId === null ? t('common.saveReminder') : t('common.updateReminder')}
               />
-              <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset} icon="reset" label="Limpiar" />
+              <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset} icon="reset" label={t('common.clear')} />
             </div>
           </form>
           </FormModal>
@@ -125,8 +126,8 @@ export function RemindersSection({
 
         <article className="mini-card">
           <header className="mini-card__header">
-            <h3 className="mini-card__title">Pendientes y acciones</h3>
-            <p className="mini-card__subtitle">Pendientes no leidos: {pendingRemindersCount}</p>
+            <h3 className="mini-card__title">{t('common.pendingRemindersAndActions')}</h3>
+            <p className="mini-card__subtitle">{t('common.unreadPendingReminders')}{' '}{pendingRemindersCount}</p>
           </header>
 
           <div className="form-grid__actions">
@@ -136,7 +137,7 @@ export function RemindersSection({
               disabled={!hasConfig || isRemindersLoading}
               onClick={onReload}
               icon="refresh"
-              label={isRemindersLoading ? 'Cargando...' : 'Recargar'}
+              label={isRemindersLoading ? t('common.loading') : t('common.reload')}
             />
             <ActionButton
               className="button button--secondary"
@@ -144,7 +145,7 @@ export function RemindersSection({
               disabled={!hasConfig || isRemindersLoading || !reminders.some((reminder) => !reminder.isDismissed)}
               onClick={onDismissAll}
               icon="dismiss"
-              label="Descartar todos"
+              label={t('common.dismissAll')}
             />
             <ActionButton
               className="button button--danger"
@@ -152,7 +153,7 @@ export function RemindersSection({
               disabled={!hasConfig || isRemindersLoading || pendingRemindersCount === 0}
               onClick={onDeletePending}
               icon="trash"
-              label="Eliminar pendientes"
+              label={t('common.deletePending')}
             />
             <ActionButton
               className="button button--danger"
@@ -160,13 +161,13 @@ export function RemindersSection({
               disabled={!hasConfig || isRemindersLoading || !hasDismissedReminders}
               onClick={onDeleteDismissed}
               icon="trash"
-              label="Limpiar descartados"
+              label={t('common.clearDismissed')}
             />
           </div>
 
           <div className="reminders-list" aria-live="polite">
-            {isRemindersLoading ? <p className="reminders-list__empty">Cargando recordatorios...</p> : null}
-            {!isRemindersLoading && reminders.length === 0 ? <p className="reminders-list__empty">No hay recordatorios registrados.</p> : null}
+            {isRemindersLoading ? <p className="reminders-list__empty">{t('common.loadingReminders')}</p> : null}
+            {!isRemindersLoading && reminders.length === 0 ? <p className="reminders-list__empty">{t('common.noRemindersRecorded')}</p> : null}
             {!isRemindersLoading ? reminders.map((reminder) => (
               <article className="reminder-item" key={reminder.id}>
                 <div className="reminder-item__content">
@@ -175,7 +176,7 @@ export function RemindersSection({
                   {reminder.description ? <p>{reminder.description}</p> : null}
                 </div>
                 <div className="reminder-item__status">
-                  {reminder.isDismissed ? <span className="badge badge--warning">Descartado</span> : reminder.isRead ? <span className="badge badge--success">Leído</span> : <span className="badge badge--info">Pendiente</span>}
+                  {reminder.isDismissed ? <span className="badge badge--warning">{t('field.dismissed')}</span> : reminder.isRead ? <span className="badge badge--success">{t('field.read')}</span> : <span className="badge badge--info">{t('common.pending')}</span>}
                 </div>
                 <div className="reminder-item__actions">
                           <ActionButton iconOnly
@@ -185,7 +186,7 @@ export function RemindersSection({
                               onEdit(reminder)
                             }}
                             icon="edit"
-                            label="Editar"
+                            label={t('common.edit')}
                           />
                           <ActionButton iconOnly
                             className="button button--secondary"
@@ -195,7 +196,7 @@ export function RemindersSection({
                               onMarkAsRead(reminder)
                             }}
                             icon="check"
-                            label="Marcar leido"
+                            label={t('common.markAsRead')}
                           />
                           <ActionButton iconOnly
                             className="button button--secondary"
@@ -205,7 +206,7 @@ export function RemindersSection({
                               onDismiss(reminder)
                             }}
                             icon="dismiss"
-                            label="Descartar"
+                            label={t('common.dismiss')}
                           />
                           <ActionButton iconOnly
                             className="button button--danger"
@@ -214,7 +215,7 @@ export function RemindersSection({
                               onDelete(reminder.id)
                             }}
                             icon="trash"
-                            label="Eliminar"
+                            label={t('common.delete')}
                           />
                 </div>
               </article>

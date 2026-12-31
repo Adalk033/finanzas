@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useMemo, useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import {
@@ -32,7 +33,7 @@ export function useCategoriesController() {
 
     if (!result.success) {
       if (showError) {
-        setCategoryError(result.error ?? 'No se pudieron cargar las categorias.')
+        setCategoryError(result.error ?? t('feedback.categoriesCouldNotBeLoaded'))
       }
       setIsCategoriesLoading(false)
       return false
@@ -86,28 +87,28 @@ export function useCategoriesController() {
     if (editingCategoryId === null) {
       const created = await apiClient.createCategory(payload)
       if (!created.success) {
-        setCategoryError(created.error ?? 'No se pudo crear la categoria.')
+        setCategoryError(created.error ?? t('feedback.theCategoryCouldNotBeCreated'))
         return
       }
 
       const reloaded = await loadCategoriesInternal(false)
       setCategoryMessage(
         reloaded
-          ? 'Categoria creada correctamente.'
-          : 'Categoria creada correctamente. No se pudo refrescar la lista, presiona Recargar.',
+          ? t('feedback.categoryCreatedSuccessfully')
+          : t('feedback.categoryCreatedTheListCouldNotBeRefreshed'),
       )
     } else {
       const updated = await apiClient.updateCategory(editingCategoryId, payload)
       if (!updated.success) {
-        setCategoryError(updated.error ?? 'No se pudo actualizar la categoria.')
+        setCategoryError(updated.error ?? t('feedback.theCategoryCouldNotBeUpdated'))
         return
       }
 
       const reloaded = await loadCategoriesInternal(false)
       setCategoryMessage(
         reloaded
-          ? 'Categoria actualizada correctamente.'
-          : 'Categoria actualizada correctamente. No se pudo refrescar la lista, presiona Recargar.',
+          ? t('feedback.categoryUpdatedSuccessfully')
+          : t('feedback.categoryUpdatedTheListCouldNotBeRefreshed'),
       )
     }
 
@@ -121,15 +122,15 @@ export function useCategoriesController() {
     const deleted = await apiClient.deleteCategory(id)
 
     if (!deleted.success) {
-      setCategoryError(deleted.error ?? 'No se pudo eliminar la categoria.')
+      setCategoryError(deleted.error ?? t('feedback.theCategoryCouldNotBeDeleted'))
       return
     }
 
     const reloaded = await loadCategoriesInternal(false)
     setCategoryMessage(
       reloaded
-        ? 'Categoria eliminada correctamente.'
-        : 'Categoria eliminada correctamente. No se pudo refrescar la lista, presiona Recargar.',
+        ? t('feedback.categoryDeletedSuccessfully')
+        : t('feedback.categoryDeletedTheListCouldNotBeRefreshed'),
     )
     if (editingCategoryId === id) {
       resetCategoryEditor()
@@ -145,7 +146,7 @@ export function useCategoriesController() {
     setSubcategoryMessage('')
 
     if (subcategoryForm.categoryId < 1) {
-      setSubcategoryError('Selecciona una categoria valida.')
+      setSubcategoryError(t('feedback.selectAValidCategory'))
       return
     }
 
@@ -157,28 +158,28 @@ export function useCategoriesController() {
     if (editingSubcategoryId === null) {
       const created = await apiClient.createSubcategory(payload)
       if (!created.success) {
-        setSubcategoryError(created.error ?? 'No se pudo crear la subcategoria.')
+        setSubcategoryError(created.error ?? t('feedback.theSubcategoryCouldNotBeCreated'))
         return
       }
 
       const reloaded = await loadCategoriesInternal(false)
       setSubcategoryMessage(
         reloaded
-          ? 'Subcategoria creada correctamente.'
-          : 'Subcategoria creada correctamente. No se pudo refrescar la lista, presiona Recargar.',
+          ? t('feedback.subcategoryCreatedSuccessfully')
+          : t('feedback.subcategoryCreatedTheListCouldNotBeRefreshed'),
       )
     } else {
       const updated = await apiClient.updateSubcategory(editingSubcategoryId, payload)
       if (!updated.success) {
-        setSubcategoryError(updated.error ?? 'No se pudo actualizar la subcategoria.')
+        setSubcategoryError(updated.error ?? t('feedback.theSubcategoryCouldNotBeUpdated'))
         return
       }
 
       const reloaded = await loadCategoriesInternal(false)
       setSubcategoryMessage(
         reloaded
-          ? 'Subcategoria actualizada correctamente.'
-          : 'Subcategoria actualizada correctamente. No se pudo refrescar la lista, presiona Recargar.',
+          ? t('feedback.subcategoryUpdatedSuccessfully')
+          : t('feedback.subcategoryUpdatedTheListCouldNotBeRefreshed'),
       )
     }
 
@@ -192,15 +193,15 @@ export function useCategoriesController() {
     const deleted = await apiClient.deleteSubcategory(id)
 
     if (!deleted.success) {
-      setSubcategoryError(deleted.error ?? 'No se pudo eliminar la subcategoria.')
+      setSubcategoryError(deleted.error ?? t('feedback.theSubcategoryCouldNotBeDeleted'))
       return
     }
 
     const reloaded = await loadCategoriesInternal(false)
     setSubcategoryMessage(
       reloaded
-        ? 'Subcategoria eliminada correctamente.'
-        : 'Subcategoria eliminada correctamente. No se pudo refrescar la lista, presiona Recargar.',
+        ? t('feedback.subcategoryDeletedSuccessfully')
+        : t('feedback.subcategoryDeletedTheListCouldNotBeRefreshed'),
     )
     if (editingSubcategoryId === id) {
       resetSubcategoryEditor()

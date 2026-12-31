@@ -1,3 +1,4 @@
+import type { Language } from '../src/i18n/catalog.js'
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC_CHANNELS } from './ipc-channels.js'
 import type { ApiResponse, DatabaseInfo } from '../src/types/config.js'
@@ -16,4 +17,10 @@ contextBridge.exposeInMainWorld('localDatabase', {
     ipcRenderer.invoke(IPC_CHANNELS.TRANSACTIONS_EXPORT_CSV),
   importCsv: (): Promise<Record<string, unknown>> =>
     ipcRenderer.invoke(IPC_CHANNELS.TRANSACTIONS_IMPORT_CSV),
+})
+
+contextBridge.exposeInMainWorld('languagePreferences', {
+  get: (): Promise<ApiResponse<Language>> => ipcRenderer.invoke(IPC_CHANNELS.GET_LANGUAGE),
+  set: (language: Language): Promise<ApiResponse<Language>> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_LANGUAGE, language),
 })

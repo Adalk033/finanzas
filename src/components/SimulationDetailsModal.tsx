@@ -1,4 +1,5 @@
-import { formatCurrency, formatIsoDate, getSimulationScenarioLabel } from '../app/appHelpers'
+import { t } from '../i18n/catalog'
+import { formatCurrency, formatMonthCount, formatIsoDate, getSimulationScenarioLabel } from '../app/appHelpers'
 import type { Simulation } from '../types/domain'
 import { FormModal } from './FormModal'
 import './SimulationDetailsModal.css'
@@ -32,38 +33,38 @@ export function SimulationDetailsModal({ simulation, onClose }: SimulationDetail
   const reasons = result.reasons ?? []
   const warnings = result.warnings ?? []
   const fields = [
-    ['Fecha', formatIsoDate(simulation.simulationDate)],
-    ['Escenario', getSimulationScenarioLabel(simulation.input.scenarioType)],
-    ['Monto', formatCurrency(simulation.input.amount)],
-    ['Compromiso mensual', formatCurrency(result.monthlyImpact ?? 0)],
-    ['Instrumento', snapshot.instrument?.name ?? 'Sin instrumento'],
+    [t('common.date'), formatIsoDate(simulation.simulationDate)],
+    [t('field.scenario'), getSimulationScenarioLabel(simulation.input.scenarioType)],
+    [t('field.amount'), formatCurrency(simulation.input.amount)],
+    [t('common.monthlyCommitment'), formatCurrency(result.monthlyImpact ?? 0)],
+    [t('field.instrument'), snapshot.instrument?.name ?? t('common.noInstrument')],
     ...(simulation.input.scenarioType === 'msi' ? [
-      ['Meses MSI', simulation.input.msiMonths === null ? 'No registrado' : `${simulation.input.msiMonths} meses`],
+      [t('common.interestFreeMonths'), simulation.input.msiMonths === null ? t('common.notRecorded') : formatMonthCount(simulation.input.msiMonths)],
     ] : []),
     ...(simulation.input.scenarioType === 'loan' ? [
-      ['Plazo del préstamo', simulation.input.loanMonths === null ? 'No registrado' : `${simulation.input.loanMonths} meses`],
-      ['Tasa anual', simulation.input.annualRate === null ? 'No registrada' : `${simulation.input.annualRate}%`],
+      [t('field.loanTerm'), simulation.input.loanMonths === null ? t('common.notRecorded') : formatMonthCount(simulation.input.loanMonths)],
+      [t('field.annualRate'), simulation.input.annualRate === null ? t('common.notRecorded') : `${simulation.input.annualRate}%`],
     ] : []),
-    ['Disponible proyectado', formatCurrency(result.projectedAvailable ?? 0)],
-    ['Deuda / ingreso', `${(result.debtServiceRatio ?? 0).toFixed(1)}%`],
-    ...(result.projectedCreditAvailable != null ? [['Crédito disponible proyectado', formatCurrency(result.projectedCreditAvailable)]] : []),
-    ...(result.projectedCreditUtilization != null ? [['Utilización proyectada', `${result.projectedCreditUtilization.toFixed(2)}%`]] : []),
+    [t('common.projectedAvailableBalance'), formatCurrency(result.projectedAvailable ?? 0)],
+    [t('common.debtToIncomeRatio'), `${(result.debtServiceRatio ?? 0).toFixed(1)}%`],
+    ...(result.projectedCreditAvailable != null ? [[t('common.projectedAvailableCredit'), formatCurrency(result.projectedCreditAvailable)]] : []),
+    ...(result.projectedCreditUtilization != null ? [[t('common.projectedUtilization'), `${result.projectedCreditUtilization.toFixed(2)}%`]] : []),
     ...(result.calculationVersion === 2 ? [
-      ['Periodo desde', formatIsoDate(snapshot.averagePeriodStart ?? '')],
-      ['Hasta (sin incluir)', formatIsoDate(snapshot.averagePeriodEndExclusive ?? '')],
-      ['Ingreso mensual promedio', formatCurrency(snapshot.averageMonthlyIncome ?? 0)],
-      ['Gasto ordinario promedio', formatCurrency(snapshot.averageMonthlyExpense ?? 0)],
-      ['Pagos MSI vigentes', formatCurrency(snapshot.monthlyMsiPayments ?? 0)],
-      ['Pagos de préstamos', formatCurrency(snapshot.monthlyLoanPayments ?? 0)],
-      ['Margen mensual previo a la compra', formatCurrency(result.monthlyDisposable ?? 0)],
+      [t('common.periodStart'), formatIsoDate(snapshot.averagePeriodStart ?? '')],
+      [t('common.endExclusive'), formatIsoDate(snapshot.averagePeriodEndExclusive ?? '')],
+      [t('common.averageMonthlyIncome'), formatCurrency(snapshot.averageMonthlyIncome ?? 0)],
+      [t('common.averageRegularExpenses'), formatCurrency(snapshot.averageMonthlyExpense ?? 0)],
+      [t('common.existingInterestFreeInstallments'), formatCurrency(snapshot.monthlyMsiPayments ?? 0)],
+      [t('common.loanPayments'), formatCurrency(snapshot.monthlyLoanPayments ?? 0)],
+      [t('common.monthlySurplusBeforePurchase'), formatCurrency(result.monthlyDisposable ?? 0)],
     ] : []),
-    ...(simulation.description ? [['Descripción', simulation.description]] : []),
+    ...(simulation.description ? [[t('field.description'), simulation.description]] : []),
   ]
 
   return (
-    <FormModal title={`Detalle: ${simulation.name}`} onClose={onClose}>
+    <FormModal title={t('simulationDetails.title', { name: simulation.name })} onClose={onClose}>
       <span className={`badge ${simulation.isFavorable && warnings.length === 0 ? 'badge--success' : 'badge--warning'}`}>
-        {simulation.isFavorable ? (warnings.length > 0 ? 'Favorable con advertencias' : 'Favorable') : 'No favorable'}
+        {simulation.isFavorable ? (warnings.length > 0 ? t('common.favorableWithWarnings') : t('common.favorable')) : t('common.unfavorable')}
       </span>
       <dl className="simulation-details">
         {fields.map(([label, value]) => (
@@ -74,18 +75,18 @@ export function SimulationDetailsModal({ simulation, onClose }: SimulationDetail
         ))}
       </dl>
       {result.calculationVersion !== 2 ? (
-        <p>Evaluación anterior. Edita y guarda para aplicar las reglas actuales.</p>
+        <p>{t('simulationDetails.earlierAssessmentEditAndSaveToApplyThe')}</p>
       ) : (
         <>
-          <section className="simulation-details__evaluation" aria-label="Motivos del resultado">
-            <h3>Motivos del resultado</h3>
-            {reasons.length === 0 ? <p>El compromiso cabe en el margen mensual y cumple las condiciones de liquidez.</p> : (
+          <section className="simulation-details__evaluation" aria-label={t('common.reasonsForTheResult')}>
+            <h3>{t('common.reasonsForTheResult')}</h3>
+            {reasons.length === 0 ? <p>{t('simulationDetails.theCommitmentFitsTheMonthlySurplusAndMeets')}</p> : (
               <ul>{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
             )}
           </section>
           {warnings.length > 0 ? (
-            <section className="simulation-details__evaluation" aria-label="Advertencias">
-              <h3>Advertencias</h3>
+            <section className="simulation-details__evaluation" aria-label={t('common.warnings')}>
+              <h3>{t('common.warnings')}</h3>
               <ul>{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
             </section>
           ) : null}

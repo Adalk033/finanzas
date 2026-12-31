@@ -1,4 +1,6 @@
 export const IPC_CHANNELS = {
+  GET_LANGUAGE: 'settings:get-language',
+  SET_LANGUAGE: 'settings:set-language',
   DATABASE_REQUEST: 'database:request',
   DATABASE_INFO: 'database:info',
   DATABASE_BACKUP: 'database:backup',

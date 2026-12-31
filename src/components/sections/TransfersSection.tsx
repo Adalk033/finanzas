@@ -1,3 +1,4 @@
+import { t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { FormModal } from '../FormModal'
 import { useState, type SyntheticEvent } from 'react'
@@ -32,8 +33,8 @@ type TransfersSectionProps = {
 }
 
 const TRANSFER_TYPE_LABELS: Record<'inter_account' | 'other', string> = {
-  inter_account: 'Entre mis cuentas',
-  other: 'Otro movimiento',
+  inter_account: t('common.betweenMyAccounts'),
+  other: t('common.otherTransaction'),
 }
 
 export function TransfersSection({
@@ -65,39 +66,39 @@ export function TransfersSection({
     <section className="card transfers">
       <header className="card__header transfers__header">
         <div>
-          <h2 className="card__title">Transferencias</h2>
+          <h2 className="card__title">{t('navigation.transfers')}</h2>
           <p className="card__subtitle">
-            Mueve dinero entre tus cuentas. Los pagos de tarjeta se registran directamente desde Tarjetas.
+            {t('transfers.moveMoneyBetweenYourAccountsRecordCreditCard')}
           </p>
         </div>
-        <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReload} icon="refresh" label="Actualizar" />
+        <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReload} icon="refresh" label={t('common.refresh')} />
       </header>
 
       <div className="section-stack">
         <div className="section-toolbar">
           <ActionButton className="button button--primary" type="button" onClick={() => { onReset(); setIsFormOpen(true) }}
             icon="plus"
-            label="Nueva transferencia"
+            label={t('common.newTransfer')}
           />
         </div>
         {isFormOpen || editingTransferId !== null ? (
-          <FormModal title={editingTransferId === null ? "Nueva transferencia" : "Editar transferencia"} onClose={() => { onReset(); setIsFormOpen(false) }} error={error} message={message}>
+          <FormModal title={editingTransferId === null ? t('common.newTransfer') : t('common.editTransfer')} onClose={() => { onReset(); setIsFormOpen(false) }} error={error} message={message}>
               <p className="mini-card__subtitle">
-              El saldo se descuenta del origen y se aplica al destino en una sola operación.
+              {t('transfers.theAmountIsDeductedFromTheSourceAnd')}
             </p>
           <form className="form-grid" onSubmit={onSubmit}>
-            <label className="form-grid__field" htmlFor="transferType">Tipo</label>
+            <label className="form-grid__field" htmlFor="transferType">{t('field.type')}</label>
             <select
               id="transferType"
               className="form-grid__input"
               value={transferForm.type === 'other' ? 'other' : 'inter_account'}
               onChange={(event) => onTypeChange(event.target.value as 'inter_account' | 'other')}
             >
-              <option value="inter_account">Entre mis cuentas</option>
-              <option value="other">Otro movimiento</option>
+              <option value="inter_account">{t('common.betweenMyAccounts')}</option>
+              <option value="other">{t('common.otherTransaction')}</option>
             </select>
 
-            <label className="form-grid__field" htmlFor="transferSource">Cuenta de origen</label>
+            <label className="form-grid__field" htmlFor="transferSource">{t('common.sourceAccount')}</label>
             <select
               id="transferSource"
               className="form-grid__input"
@@ -109,7 +110,7 @@ export function TransfersSection({
               })}
               required
             >
-              <option value={0}>Selecciona una cuenta</option>
+              <option value={0}>{t('common.selectAnAccount')}</option>
               {sourceInstruments.map((instrument) => (
                 <option key={instrument.id} value={instrument.id}>
                   {instrument.name} · {formatCurrency(instrument.currentAmount)}
@@ -117,7 +118,7 @@ export function TransfersSection({
               ))}
             </select>
 
-            <label className="form-grid__field" htmlFor="transferDestination">Cuenta de destino</label>
+            <label className="form-grid__field" htmlFor="transferDestination">{t('common.destinationAccount')}</label>
             <select
               id="transferDestination"
               className="form-grid__input"
@@ -128,7 +129,7 @@ export function TransfersSection({
               })}
               required
             >
-              <option value={0}>Selecciona una cuenta</option>
+              <option value={0}>{t('common.selectAnAccount')}</option>
               {destinationInstruments.map((instrument) => (
                 <option key={instrument.id} value={instrument.id}>
                   {instrument.name}
@@ -136,7 +137,7 @@ export function TransfersSection({
               ))}
             </select>
 
-            <label className="form-grid__field" htmlFor="transferAmount">Monto</label>
+            <label className="form-grid__field" htmlFor="transferAmount">{t('field.amount')}</label>
             <NumberInput
               id="transferAmount"
               className="form-grid__input"
@@ -151,7 +152,7 @@ export function TransfersSection({
               required
             />
 
-            <label className="form-grid__field" htmlFor="transferDate">Fecha</label>
+            <label className="form-grid__field" htmlFor="transferDate">{t('common.date')}</label>
             <input
               id="transferDate"
               className="form-grid__input"
@@ -164,7 +165,7 @@ export function TransfersSection({
               required
             />
 
-            <label className="form-grid__field" htmlFor="transferDescription">Descripción</label>
+            <label className="form-grid__field" htmlFor="transferDescription">{t('field.description')}</label>
             <input
               id="transferDescription"
               className="form-grid__input"
@@ -174,10 +175,10 @@ export function TransfersSection({
                 ...transferForm,
                 description: event.target.value,
               })}
-              placeholder="Ahorro, fondo de emergencia..."
+              placeholder={t('common.savingsEmergencyFund')}
             />
 
-            <label className="form-grid__field" htmlFor="transferNotes">Notas</label>
+            <label className="form-grid__field" htmlFor="transferNotes">{t('field.notes')}</label>
             <textarea
               id="transferNotes"
               className="form-grid__input"
@@ -193,11 +194,11 @@ export function TransfersSection({
             <div className="form-grid__actions">
               <ActionButton className="button button--primary" type="submit" disabled={!hasConfig}
                 icon={editingTransferId === null ? 'plus' : 'save'}
-                label={editingTransferId === null ? 'Registrar transferencia' : 'Guardar cambios'}
+                label={editingTransferId === null ? t('common.recordTransfer') : t('common.saveChanges')}
               />
               <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset}
                 icon={editingTransferId === null ? 'reset' : 'close'}
-                label={editingTransferId === null ? 'Limpiar' : 'Cancelar'}
+                label={editingTransferId === null ? t('common.clear') : t('common.cancel')}
               />
             </div>
           </form>
@@ -209,9 +210,9 @@ export function TransfersSection({
 
         <article className="mini-card">
           <header className="mini-card__header">
-            <h3 className="mini-card__title">Historial</h3>
+            <h3 className="mini-card__title">{t('common.history')}</h3>
             <p className="mini-card__subtitle">
-              Editar o eliminar revierte primero el movimiento anterior para mantener los saldos correctos.
+              {t('transfers.editingOrDeletingReversesThePreviousTransactionFirst')}
             </p>
           </header>
 
@@ -219,27 +220,27 @@ export function TransfersSection({
             <table className="table">
               <thead>
                 <tr>
-                  <th>Fecha</th>
-                  <th>Movimiento</th>
-                  <th>Descripción</th>
-                  <th>Monto</th>
-                  <th>Acciones</th>
+                  <th>{t('common.date')}</th>
+                  <th>{t('common.transaction')}</th>
+                  <th>{t('field.description')}</th>
+                  <th>{t('field.amount')}</th>
+                  <th>{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody>
-                {isLoading ? <tr><td colSpan={5}>Cargando transferencias...</td></tr> : null}
+                {isLoading ? <tr><td colSpan={5}>{t('common.loadingTransfers')}</td></tr> : null}
                 {!isLoading && visibleTransfers.length === 0
-                  ? <tr><td colSpan={5}>Todavía no hay transferencias entre cuentas.</td></tr>
+                  ? <tr><td colSpan={5}>{t('common.noTransfersBetweenAccountsYet')}</td></tr>
                   : null}
                 {!isLoading ? visibleTransfers.map((transfer) => (
                   <tr key={transfer.id}>
                     <td>{formatIsoDate(transfer.transferDate)}</td>
                     <td>
                       <strong>{transfer.sourceInstrumentName ?? '-'}</strong>
-                      <span className="transfers__route">a {transfer.destinationInstrumentName ?? '-'}</span>
+                      <span className="transfers__route">{t('common.to2')}{' '}{transfer.destinationInstrumentName ?? '-'}</span>
                     </td>
                     <td>
-                      {transfer.description ?? 'Sin descripción'}
+                      {transfer.description ?? t('common.noDescription')}
                       <span className="transfers__type">
                         {TRANSFER_TYPE_LABELS[transfer.type as 'inter_account' | 'other']}
                       </span>
@@ -249,11 +250,11 @@ export function TransfersSection({
                       <div className="table__actions">
                         <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => onEdit(transfer)}
                           icon="edit"
-                          label="Editar"
+                          label={t('common.edit')}
                         />
                         <ActionButton iconOnly className="button button--danger" type="button" onClick={() => onDelete(transfer.id)}
                           icon="trash"
-                          label="Eliminar"
+                          label={t('common.delete')}
                         />
                       </div>
                     </td>

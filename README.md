@@ -99,6 +99,12 @@ adjustments affect the recognized result; the cash flow only considers account
 and debit inflows and outflows, plus debt payments. Initial balances remain
 excluded from income and expenses.
 
+## Language
+
+Finanzas Lit opens in English by default. Use **Settings → Language** to switch to Español. The app saves the preference locally and reopens Settings in the selected language.
+
+Edit [the English catalog](src/i18n/en.json) and [the Spanish catalog](src/i18n/es.json) to update UI copy. Keep message keys and named placeholders such as `{count}` consistent across both files, then rebuild the app.
+
 ## Backup and sharing
 
 From Settings you can:

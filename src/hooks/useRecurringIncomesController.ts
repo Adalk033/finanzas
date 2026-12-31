@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useMemo, useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import { EMPTY_RECURRING_INCOME_FORM } from '../app/appHelpers'
@@ -36,7 +37,7 @@ export function useRecurringIncomesController({ instruments, categories }: Param
   const loadRecurringIncomes = async (): Promise<void> => {
     const result = await apiClient.getRecurringIncomes()
     if (!result.success) {
-      setRecurringIncomeError(result.error ?? 'No se pudieron cargar los ingresos recurrentes.')
+      setRecurringIncomeError(result.error ?? t('feedback.recurringIncomeCouldNotBeLoaded'))
       return
     }
     setRecurringIncomes(result.data ?? [])
@@ -83,13 +84,13 @@ export function useRecurringIncomesController({ instruments, categories }: Param
       ? await apiClient.createRecurringIncome(payload)
       : await apiClient.updateRecurringIncome(editingRecurringIncomeId, payload)
     if (!result.success) {
-      setRecurringIncomeError(result.error ?? 'No se pudo guardar el ingreso recurrente.')
+      setRecurringIncomeError(result.error ?? t('feedback.theRecurringIncomeCouldNotBeSaved'))
       return
     }
     setRecurringIncomeMessage(
       editingRecurringIncomeId === null
-        ? 'Ingreso recurrente creado.'
-        : 'Ingreso recurrente actualizado.',
+        ? t('feedback.recurringIncomeCreated')
+        : t('feedback.recurringIncomeUpdated'),
     )
     resetRecurringIncomeForm()
     await loadRecurringIncomes()
@@ -98,10 +99,10 @@ export function useRecurringIncomesController({ instruments, categories }: Param
   const handleRecurringIncomeDelete = async (id: number): Promise<void> => {
     const result = await apiClient.deleteRecurringIncome(id)
     if (!result.success) {
-      setRecurringIncomeError(result.error ?? 'No se pudo archivar el ingreso recurrente.')
+      setRecurringIncomeError(result.error ?? t('feedback.theRecurringIncomeCouldNotBeArchived'))
       return
     }
-    setRecurringIncomeMessage('Ingreso recurrente archivado.')
+    setRecurringIncomeMessage(t('feedback.recurringIncomeArchived'))
     await loadRecurringIncomes()
   }
 

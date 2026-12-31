@@ -1,3 +1,4 @@
+import { t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { FilterChips, type FilterChip } from '../FilterChips'
 import { FilterOptions } from '../FilterOptions'
@@ -19,9 +20,9 @@ import type {
 import { NumberInput } from '../NumberInput'
 
 const MOVEMENT_FILTER_LABELS: Record<MovementFilterType, string> = {
-  expense: 'Gasto',
-  income: 'Ingreso',
-  card_payment: 'Abono a TDC',
+  expense: t('common.expense'),
+  income: t('common.income'),
+  card_payment: t('common.creditCardPayment'),
 }
 
 const MOVEMENT_FILTER_OPTIONS = (Object.keys(MOVEMENT_FILTER_LABELS) as MovementFilterType[]).map((value) => ({
@@ -132,28 +133,28 @@ export function TransactionsSection({
     void onApplyFilters({ ...transactionFilters, search: transactionSearch, ...changes })
   }
   const activeChips: FilterChip[] = []
-  if (fromDate) activeChips.push({ key: 'fromDate', label: `Desde: ${formatIsoDate(fromDate)}`, onRemove: () => removeFilter({ fromDate: '' }) })
-  if (toDate) activeChips.push({ key: 'toDate', label: `Hasta: ${formatIsoDate(toDate)}`, onRemove: () => removeFilter({ toDate: '' }) })
+  if (fromDate) activeChips.push({ key: 'fromDate', label: t('filters.from', { value: formatIsoDate(fromDate) }), onRemove: () => removeFilter({ fromDate: '' }) })
+  if (toDate) activeChips.push({ key: 'toDate', label: t('filters.to', { value: formatIsoDate(toDate) }), onRemove: () => removeFilter({ toDate: '' }) })
   activeChips.push(
     ...types.map((type) => ({
       key: `type-${type}`,
-      label: `Tipo: ${MOVEMENT_FILTER_LABELS[type]}`,
+      label: t('filters.type', { value: MOVEMENT_FILTER_LABELS[type] }),
       onRemove: () => removeFilter({ types: types.filter((value) => value !== type) }),
     })),
     ...categoryIds.map((id) => ({
       key: `category-${id}`,
-      label: `Categoría: ${categories.find((category) => category.id === id)?.name ?? id}`,
+      label: t('familyExpenses.category', { p0: categories.find((category) => category.id === id)?.name ?? id }),
       onRemove: () => removeFilter({ categoryIds: categoryIds.filter((value) => value !== id) }),
     })),
     ...instrumentIds.map((id) => ({
       key: `instrument-${id}`,
-      label: `Instrumento: ${instruments.find((instrument) => instrument.id === id)?.name ?? id}`,
+      label: t('filters.instrument', { value: instruments.find((instrument) => instrument.id === id)?.name ?? id }),
       onRemove: () => removeFilter({ instrumentIds: instrumentIds.filter((value) => value !== id) }),
     })),
   )
-  if (search) activeChips.push({ key: 'search', label: `Búsqueda: ${search}`, onRemove: () => removeFilter({ search: '' }) })
+  if (search) activeChips.push({ key: 'search', label: t('familyExpenses.search', { search }), onRemove: () => removeFilter({ search: '' }) })
   if (autoAdjustmentsOnly) {
-    activeChips.push({ key: 'autoAdjustmentsOnly', label: 'Solo ajustes automáticos', onRemove: () => removeFilter({ autoAdjustmentsOnly: undefined }) })
+    activeChips.push({ key: 'autoAdjustmentsOnly', label: t('common.automaticAdjustmentsOnly'), onRemove: () => removeFilter({ autoAdjustmentsOnly: undefined }) })
   }
 
   const clearFilters = (): void => {
@@ -185,8 +186,8 @@ export function TransactionsSection({
   return (
     <section className="card">
       <header className="card__header">
-        <h2 className="card__title">Transacciones</h2>
-        <p className="card__subtitle">Registro de gastos/ingresos, abonos a TDC, filtros y vista de MSI activas.</p>
+        <h2 className="card__title">{t('common.transactions')}</h2>
+        <p className="card__subtitle">{t('transactions.recordIncomeExpensesAndCardPaymentsFilterTransactions')}</p>
       </header>
 
       <div className="section-toolbar">
@@ -198,41 +199,41 @@ export function TransactionsSection({
           setIsTransactionFormOpen((value) => !value)
         }}
           icon={isTransactionFormVisible ? 'close' : 'plus'}
-          label={isTransactionFormVisible ? 'Ocultar formulario' : 'Nueva transaccion'}
+          label={isTransactionFormVisible ? t('common.hideForm') : t('common.newTransaction')}
         />
         <ActionButton className="button button--secondary" type="button" onClick={() => setIsCardPaymentFormOpen((value) => !value)}
           icon={isCardPaymentFormOpen ? 'close' : 'payment'}
-          label={isCardPaymentFormOpen ? 'Ocultar abono' : 'Abonar a tarjeta'}
+          label={isCardPaymentFormOpen ? t('common.hidePaymentForm') : t('common.payCard')}
         />
         <div className="filter-actions">
           <ActionButton aria-haspopup="dialog" onClick={() => setFilterDraft({ ...transactionFilters, search: transactionSearch })}
-            icon="filter" label="Filtros" />
-          <ActionButton onClick={clearFilters} icon="reset" label="Limpiar filtros"
+            icon="filter" label={t('common.filters')} />
+          <ActionButton onClick={clearFilters} icon="reset" label={t('common.clearFilters')}
             disabled={!hasConfig || (activeChips.length === 0 && !transactionSearch && !isTransactionsLoading)} />
         </div>
         <div className="section-toolbar__spacer" />
-        <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReload} icon="refresh" label="Recargar" />
+        <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReload} icon="refresh" label={t('common.reload')} />
       </div>
       <FilterChips chips={activeChips} disabled={!hasConfig || isTransactionsLoading} />
 
       {isCardPaymentFormOpen ? (
-        <FormModal title="Abonar a tarjeta" onClose={() => setIsCardPaymentFormOpen(false)} error={cardPaymentError} message={cardPaymentMessage}>
+        <FormModal title={t('common.payCard')} onClose={() => setIsCardPaymentFormOpen(false)} error={cardPaymentError} message={cardPaymentMessage}>
           <header className="mini-card__header form-modal__intro">
-            <h3 className="mini-card__title">Abonar a tarjeta</h3>
+            <h3 className="mini-card__title">{t('common.payCard')}</h3>
             <p className="mini-card__subtitle">
-              Elige la TDC, la cuenta de débito origen y cualquier monto. El movimiento se registrará como transferencia.
+              {t('transactions.chooseTheCreditCardTheSourceDebitAccount')}
             </p>
           </header>
 
           {creditCardInstruments.length === 0 ? (
-            <p className="message message--error">Primero registra una tarjeta de crédito en Instrumentos.</p>
+            <p className="message message--error">{t('transactions.addACreditCardInInstrumentsFirst')}</p>
           ) : null}
           {creditCardInstruments.length > 0 && compatibleCardPaymentSources.length === 0 ? (
-            <p className="message message--error">No tienes una cuenta o tarjeta de débito en la misma moneda que la TDC seleccionada.</p>
+            <p className="message message--error">{t('transactions.youHaveNoAccountOrDebitCardIn')}</p>
           ) : null}
 
           <form className="form-grid" onSubmit={onCardPaymentSubmit}>
-            <label className="form-grid__field" htmlFor="movementCardPaymentDestination">Tarjeta destino</label>
+            <label className="form-grid__field" htmlFor="movementCardPaymentDestination">{t('common.destinationCard')}</label>
             <select
               id="movementCardPaymentDestination"
               className="form-grid__input"
@@ -240,15 +241,15 @@ export function TransactionsSection({
               onChange={(event) => onCardPaymentDestinationChange(Number(event.target.value))}
               required
             >
-              <option value={0}>Selecciona una tarjeta</option>
+              <option value={0}>{t('common.selectACard')}</option>
               {creditCardInstruments.map((card) => (
                 <option key={card.id} value={card.id}>
-                  {card.name} · Saldo {formatCurrency(card.currentBalance)}
+                  {card.name} {t('common.balance')}{' '}{formatCurrency(card.currentBalance)}
                 </option>
               ))}
             </select>
 
-            <label className="form-grid__field" htmlFor="movementCardPaymentSource">Cuenta de débito origen</label>
+            <label className="form-grid__field" htmlFor="movementCardPaymentSource">{t('common.sourceDebitAccount')}</label>
             <select
               id="movementCardPaymentSource"
               className="form-grid__input"
@@ -259,15 +260,15 @@ export function TransactionsSection({
               })}
               required
             >
-              <option value={0}>Selecciona una cuenta</option>
+              <option value={0}>{t('common.selectAnAccount')}</option>
               {compatibleCardPaymentSources.map((instrument) => (
                 <option key={instrument.id} value={instrument.id}>
-                  {instrument.name} · Disponible {formatCurrency(instrument.currentAmount)}
+                  {instrument.name} {t('common.available2')}{' '}{formatCurrency(instrument.currentAmount)}
                 </option>
               ))}
             </select>
 
-            <label className="form-grid__field" htmlFor="movementCardPaymentAmount">Monto del abono</label>
+            <label className="form-grid__field" htmlFor="movementCardPaymentAmount">{t('common.paymentAmount')}</label>
             <NumberInput
               id="movementCardPaymentAmount"
               className="form-grid__input"
@@ -279,7 +280,7 @@ export function TransactionsSection({
               required
             />
 
-            <label className="form-grid__field" htmlFor="movementCardPaymentDate">Fecha</label>
+            <label className="form-grid__field" htmlFor="movementCardPaymentDate">{t('common.date')}</label>
             <input
               id="movementCardPaymentDate"
               className="form-grid__input"
@@ -289,14 +290,14 @@ export function TransactionsSection({
               required
             />
 
-            <label className="form-grid__field" htmlFor="movementCardPaymentDescription">Descripción</label>
+            <label className="form-grid__field" htmlFor="movementCardPaymentDescription">{t('field.description')}</label>
             <input
               id="movementCardPaymentDescription"
               className="form-grid__input"
               value={cardPaymentForm.description}
               maxLength={255}
               onChange={(event) => onCardPaymentFormChange({ ...cardPaymentForm, description: event.target.value })}
-              placeholder="Abono a tarjeta"
+              placeholder={t('common.cardPayment')}
             />
 
             <div className="form-grid__actions">
@@ -305,9 +306,9 @@ export function TransactionsSection({
                 type="submit"
                 disabled={!hasConfig || creditCardInstruments.length === 0 || compatibleCardPaymentSources.length === 0}
                 icon="payment"
-                label="Aplicar abono"
+                label={t('common.applyPayment')}
               />
-              <ActionButton iconOnly className="button button--secondary" type="button" onClick={onResetCardPayment} icon="reset" label="Limpiar" />
+              <ActionButton iconOnly className="button button--secondary" type="button" onClick={onResetCardPayment} icon="reset" label={t('common.clear')} />
             </div>
           </form>
 
@@ -317,19 +318,19 @@ export function TransactionsSection({
       ) : null}
 
       {isTransactionFormVisible ? (
-        <FormModal title={editingTransactionId === null ? "Nueva transacción" : "Editar transacción"} onClose={handleCancelTransactionForm} error={transactionError} message={transactionMessage}>
+        <FormModal title={editingTransactionId === null ? t('common.newTransaction') : t('common.editTransaction')} onClose={handleCancelTransactionForm} error={transactionError} message={transactionMessage}>
           <header className="mini-card__header form-modal__intro">
-            <p className="mini-card__subtitle">Registra primero los datos esenciales; las opciones de tarjeta aparecen solo cuando aplican.</p>
+            <p className="mini-card__subtitle">{t('transactions.enterTheBasicDetailsFirstCardOptionsAppear')}</p>
           </header>
 
           <div className="section-panel">
             <form className="transaction-form" onSubmit={handleTransactionFormSubmit}>
               <fieldset className="transaction-form__group">
-                <legend className="transaction-form__legend">Datos del movimiento</legend>
+                <legend className="transaction-form__legend">{t('common.transactionDetails')}</legend>
                 <div className="transaction-form__fields">
                   <div className="transaction-form__field">
                     <label className="transaction-form__label" htmlFor="transactionInstrument">
-                      Instrumento <span className="transaction-form__required" aria-hidden="true">*</span>
+                      {t('field.instrument')}{' '}<span className="transaction-form__required" aria-hidden="true">*</span>
                     </label>
                     <select
                       id="transactionInstrument"
@@ -340,7 +341,7 @@ export function TransactionsSection({
                       }}
                       required
                     >
-                      <option value={0}>Selecciona instrumento</option>
+                      <option value={0}>{t('common.selectAnInstrument')}</option>
                       {instruments.filter((instrument) => instrument.isActive).map((instrument) => (
                         <option key={instrument.id} value={instrument.id}>{instrument.name}</option>
                       ))}
@@ -348,21 +349,21 @@ export function TransactionsSection({
                   </div>
 
                   <div className="transaction-form__field">
-                    <label className="transaction-form__label" htmlFor="transactionType">Tipo</label>
+                    <label className="transaction-form__label" htmlFor="transactionType">{t('field.type')}</label>
                     <select
                       id="transactionType"
                       className="form-grid__input"
                       value={transactionForm.type}
                       onChange={(event) => onTransactionTypeChange(event.target.value as TransactionType)}
                     >
-                      <option value="expense">Gasto</option>
-                      <option value="income">Ingreso</option>
+                      <option value="expense">{t('common.expense')}</option>
+                      <option value="income">{t('common.income')}</option>
                     </select>
                   </div>
 
                   <div className="transaction-form__field transaction-form__field--amount">
                     <label className="transaction-form__label" htmlFor="transactionAmount">
-                      Monto <span className="transaction-form__required" aria-hidden="true">*</span>
+                      {t('field.amount')}{' '}<span className="transaction-form__required" aria-hidden="true">*</span>
                     </label>
                     <NumberInput
                       id="transactionAmount"
@@ -379,7 +380,7 @@ export function TransactionsSection({
 
                   <div className="transaction-form__field">
                     <label className="transaction-form__label" htmlFor="transactionDate">
-                      Fecha <span className="transaction-form__required" aria-hidden="true">*</span>
+                      {t('common.date')}{' '}<span className="transaction-form__required" aria-hidden="true">*</span>
                     </label>
                     <input
                       id="transactionDate"
@@ -394,10 +395,10 @@ export function TransactionsSection({
               </fieldset>
 
               <fieldset className="transaction-form__group">
-                <legend className="transaction-form__legend">Clasificación y detalle</legend>
+                <legend className="transaction-form__legend">{t('common.classificationAndDetails')}</legend>
                 <div className="transaction-form__fields">
                   <div className="transaction-form__field">
-                    <label className="transaction-form__label" htmlFor="transactionCategory">Categoria</label>
+                    <label className="transaction-form__label" htmlFor="transactionCategory">{t('common.category')}</label>
                     <select
                       id="transactionCategory"
                       className="form-grid__input"
@@ -407,7 +408,7 @@ export function TransactionsSection({
                         onTransactionFormChange({ ...transactionForm, categoryId: nextCategoryId, subcategoryId: null })
                       }}
                     >
-                      <option value="">Sin categoria</option>
+                      <option value="">{t('common.noCategory')}</option>
                       {categories.filter((category) => (
                         category.isActive
                         && (category.type === transactionForm.type || category.type === 'both')
@@ -418,7 +419,7 @@ export function TransactionsSection({
                   </div>
 
                   <div className="transaction-form__field">
-                    <label className="transaction-form__label" htmlFor="transactionSubcategory">Subcategoria</label>
+                    <label className="transaction-form__label" htmlFor="transactionSubcategory">{t('common.subcategory')}</label>
                     <select
                       id="transactionSubcategory"
                       className="form-grid__input"
@@ -429,7 +430,7 @@ export function TransactionsSection({
                       }}
                       disabled={transactionSubcategoryOptions.length === 0}
                     >
-                      <option value="">Sin subcategoria</option>
+                      <option value="">{t('common.noSubcategory')}</option>
                       {transactionSubcategoryOptions.filter((subcategory) => subcategory.isActive).map((subcategory) => (
                         <option key={subcategory.id} value={subcategory.id}>{subcategory.name}</option>
                       ))}
@@ -437,25 +438,25 @@ export function TransactionsSection({
                   </div>
 
                   <div className="transaction-form__field transaction-form__field--wide">
-                    <label className="transaction-form__label" htmlFor="transactionDescription">Descripcion</label>
+                    <label className="transaction-form__label" htmlFor="transactionDescription">{t('common.description')}</label>
                     <input
                       id="transactionDescription"
                       className="form-grid__input"
                       type="text"
                       value={transactionForm.description}
                       onChange={(event) => onTransactionFormChange({ ...transactionForm, description: event.target.value })}
-                      placeholder="Supermercado, nomina, etc."
+                      placeholder={t('common.groceriesPayrollEtc')}
                     />
                   </div>
 
                   <div className="transaction-form__field transaction-form__field--wide">
-                    <label className="transaction-form__label" htmlFor="transactionNotes">Notas</label>
+                    <label className="transaction-form__label" htmlFor="transactionNotes">{t('field.notes')}</label>
                     <textarea
                       id="transactionNotes"
                       className="form-grid__input"
                       value={transactionForm.notes}
                       onChange={(event) => onTransactionFormChange({ ...transactionForm, notes: event.target.value })}
-                      placeholder="Opcional"
+                      placeholder={t('common.optional')}
                       rows={3}
                     />
                   </div>
@@ -464,7 +465,7 @@ export function TransactionsSection({
 
               {transactionForm.type === 'expense' && selectedTransactionInstrument?.type === 'credit_card' ? (
                 <fieldset className="transaction-form__group">
-                  <legend className="transaction-form__legend">Opciones de tarjeta</legend>
+                  <legend className="transaction-form__legend">{t('common.cardOptions')}</legend>
                   <div className="transaction-form__fields">
                     <label className="transaction-form__checkbox" htmlFor="excludeFromBalance">
                       <input
@@ -474,13 +475,13 @@ export function TransactionsSection({
                         onChange={(event) => onExcludeFromBalanceChange(event.target.checked)}
                       />
                       <span>
-                        <strong>No afectar saldo actual</strong>
-                        <small>Úsalo solo si es un gasto histórico ya incluido en el saldo inicial.</small>
+                        <strong>{t('common.doNotAffectCurrentBalance')}</strong>
+                        <small>{t('transactions.useThisOnlyForAHistoricalExpenseAlready')}</small>
                       </span>
                     </label>
 
                     <div className="transaction-form__field">
-                      <label className="transaction-form__label" htmlFor="transactionIsMsi">¿Es una compra a MSI?</label>
+                      <label className="transaction-form__label" htmlFor="transactionIsMsi">{t('transactions.isThisAnInterestFreeInstallmentPurchase')}</label>
                       <select
                         id="transactionIsMsi"
                         className="form-grid__input"
@@ -494,14 +495,14 @@ export function TransactionsSection({
                           })
                         }}
                       >
-                        <option value="no">No</option>
-                        <option value="yes">Si</option>
+                        <option value="no">{t('common.no')}</option>
+                        <option value="yes">{t('common.yes')}</option>
                       </select>
                     </div>
 
                     {transactionForm.isMsi ? (
                       <div className="transaction-form__field">
-                        <label className="transaction-form__label" htmlFor="transactionMsiMonths">Plazo MSI (meses, mínimo 2)</label>
+                        <label className="transaction-form__label" htmlFor="transactionMsiMonths">{t('creditCards.interestFreeTermMonthsAtLeast2')}</label>
                         <NumberInput
                           id="transactionMsiMonths"
                           className="form-grid__input"
@@ -521,14 +522,14 @@ export function TransactionsSection({
               <div className="transaction-form__actions">
                 <ActionButton className="button button--primary" type="submit" disabled={!hasConfig || instruments.length === 0}
                   icon="save"
-                  label={editingTransactionId === null ? 'Crear transaccion' : 'Guardar cambios'}
+                  label={editingTransactionId === null ? t('common.createTransaction') : t('common.saveChanges')}
                 />
                 {editingTransactionId === null ? (
-                  <ActionButton iconOnly className="button button--secondary" type="button" onClick={onResetTransactionForm} icon="reset" label="Limpiar" />
+                  <ActionButton iconOnly className="button button--secondary" type="button" onClick={onResetTransactionForm} icon="reset" label={t('common.clear')} />
                 ) : null}
                 <ActionButton iconOnly className="button button--secondary" type="button" onClick={handleCancelTransactionForm}
                   icon="close"
-                  label={editingTransactionId === null ? 'Cancelar' : 'Cancelar edicion'}
+                  label={editingTransactionId === null ? t('common.cancel') : t('common.cancelEditing')}
                 />
               </div>
             </form>
@@ -537,9 +538,9 @@ export function TransactionsSection({
       ) : null}
 
       {filterDraft ? (
-        <FormModal title="Filtros de transacciones" onClose={() => setFilterDraft(null)} error={transactionError}>
+        <FormModal title={t('common.transactionFilters')} onClose={() => setFilterDraft(null)} error={transactionError}>
           <header className="mini-card__header form-modal__intro">
-            <p className="mini-card__subtitle">Refina por fecha, tipo, categoría, instrumento y texto.</p>
+            <p className="mini-card__subtitle">{t('transactions.filterByDateTypeCategoryInstrumentOrSearch')}</p>
           </header>
 
           <div className="section-panel">
@@ -549,7 +550,7 @@ export function TransactionsSection({
                 if (applied) setFilterDraft((current) => current === filterDraft ? null : current)
               })
             }}>
-              <label className="form-grid__field" htmlFor="filterFromDate">Desde</label>
+              <label className="form-grid__field" htmlFor="filterFromDate">{t('common.from')}</label>
               <input
                 id="filterFromDate"
                 className="form-grid__input"
@@ -558,7 +559,7 @@ export function TransactionsSection({
                 onChange={(event) => setFilterDraft({ ...filterDraft, fromDate: event.target.value })}
               />
 
-              <label className="form-grid__field" htmlFor="filterToDate">Hasta</label>
+              <label className="form-grid__field" htmlFor="filterToDate">{t('common.to')}</label>
               <input
                 id="filterToDate"
                 className="form-grid__input"
@@ -568,25 +569,25 @@ export function TransactionsSection({
               />
 
               <FilterOptions
-                label="Tipos de movimiento"
+                label={t('common.transactionTypes')}
                 options={MOVEMENT_FILTER_OPTIONS}
                 selected={filterDraft.types ?? []}
                 onChange={(types) => setFilterDraft({ ...filterDraft, types })}
               />
               <FilterOptions
-                label="Categorías"
+                label={t('navigation.categories')}
                 options={categories.map(({ id, name }) => ({ value: id, label: name }))}
                 selected={filterDraft.categoryIds ?? []}
                 onChange={(categoryIds) => setFilterDraft({ ...filterDraft, categoryIds })}
               />
               <FilterOptions
-                label="Instrumentos"
+                label={t('navigation.instruments')}
                 options={instruments.map(({ id, name }) => ({ value: id, label: name }))}
                 selected={filterDraft.instrumentIds ?? []}
                 onChange={(instrumentIds) => setFilterDraft({ ...filterDraft, instrumentIds })}
               />
 
-              <label className="form-grid__field" htmlFor="filterSearch">Búsqueda</label>
+              <label className="form-grid__field" htmlFor="filterSearch">{t('common.search')}</label>
               <input
                 id="filterSearch"
                 className="form-grid__input"
@@ -594,10 +595,10 @@ export function TransactionsSection({
                 value={filterDraft.search ?? ''}
                 maxLength={255}
                 onChange={(event) => setFilterDraft({ ...filterDraft, search: event.target.value })}
-                placeholder="Descripción, categoría o instrumento"
+                placeholder={t('common.descriptionCategoryOrInstrument')}
               />
 
-              <label className="form-grid__field" htmlFor="filterAutoAdjustmentsOnly">Ajustes automáticos</label>
+              <label className="form-grid__field" htmlFor="filterAutoAdjustmentsOnly">{t('common.automaticAdjustments')}</label>
               <label className="form-grid__input" htmlFor="filterAutoAdjustmentsOnly">
                 <input
                   id="filterAutoAdjustmentsOnly"
@@ -610,12 +611,12 @@ export function TransactionsSection({
                     void onApplyFilters({ ...transactionFilters, search: transactionSearch, autoAdjustmentsOnly })
                   }}
                 />
-                {' '}Solo mostrar Otros (por ajuste)
+                {' '}{t('common.showOnlyOtherAdjustments')}
               </label>
 
                 <div className="form-grid__actions">
-                  <ActionButton className="button button--primary" type="submit" disabled={!hasConfig || isTransactionsLoading} icon="filter" label="Aplicar filtros" />
-                  <ActionButton iconOnly type="button" onClick={clearFilters} disabled={!hasConfig} icon="reset" label="Limpiar filtros" />
+                  <ActionButton className="button button--primary" type="submit" disabled={!hasConfig || isTransactionsLoading} icon="filter" label={t('common.applyFilters')} />
+                  <ActionButton iconOnly type="button" onClick={clearFilters} disabled={!hasConfig} icon="reset" label={t('common.clearFilters')} />
                 </div>
             </form>
           </div>
@@ -625,7 +626,7 @@ export function TransactionsSection({
       {transactionError ? <p className="message message--error">{transactionError}</p> : null}
       {transactionMessage ? <p className="message message--success">{transactionMessage}</p> : null}
       <div className="transaction-table-toolbar">
-        <h3 className="transaction-table-toolbar__title">Movimientos</h3>
+        <h3 className="transaction-table-toolbar__title">{t('navigation.transactions')}</h3>
         <div className="transaction-search">
           <input
             id="movementSearch"
@@ -634,8 +635,8 @@ export function TransactionsSection({
             value={transactionSearch}
             maxLength={255}
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Buscar"
-            aria-label="Buscar movimientos"
+            placeholder={t('common.search')}
+            aria-label={t('common.searchTransactions')}
             disabled={!hasConfig}
           />
         </div>
@@ -645,24 +646,24 @@ export function TransactionsSection({
         <table className="table">
           <thead>
             <tr>
-              <th>Fecha</th>
-              <th>Tipo</th>
-              <th>Monto</th>
-              <th>Instrumento</th>
-              <th>Descripción</th>
-              <th>Acciones</th>
+              <th>{t('common.date')}</th>
+              <th>{t('field.type')}</th>
+              <th>{t('field.amount')}</th>
+              <th>{t('field.instrument')}</th>
+              <th>{t('field.description')}</th>
+              <th>{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody>
             {isTransactionsLoading ? (
               <tr>
-                <td colSpan={6}>Cargando transacciones...</td>
+                <td colSpan={6}>{t('common.loadingTransactions')}</td>
               </tr>
             ) : null}
 
             {!isTransactionsLoading && transactions.length === 0 ? (
               <tr>
-                <td colSpan={6}>No hay transacciones registradas.</td>
+                <td colSpan={6}>{t('common.noTransactionsRecorded')}</td>
               </tr>
             ) : null}
 
@@ -674,8 +675,8 @@ export function TransactionsSection({
                     <span
                       className="transaction-type transaction-type--card-payment"
                       role="img"
-                      aria-label="Abono a TDC"
-                      title="Abono a TDC"
+                      aria-label={t('common.creditCardPayment')}
+                      title={t('common.creditCardPayment')}
                     >
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                         <path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" />
@@ -684,9 +685,9 @@ export function TransactionsSection({
                   </td>
                   <td>{formatCurrency(transaction.amount)}</td>
                   <td>{transaction.sourceInstrumentName ?? '-'} → {transaction.destinationInstrumentName ?? '-'}</td>
-                  <td>{transaction.description?.trim() || 'Sin descripción'}</td>
+                  <td>{transaction.description?.trim() || t('common.noDescription')}</td>
                   <td>
-                    <ActionButton iconOnly type="button" icon="eye" label="Ver detalles" onClick={() => setSelectedMovement(transaction)} />
+                    <ActionButton iconOnly type="button" icon="eye" label={t('common.viewDetails')} onClick={() => setSelectedMovement(transaction)} />
                   </td>
                 </tr>
               ) : (
@@ -696,8 +697,8 @@ export function TransactionsSection({
                     <span
                       className={`transaction-type transaction-type--${transaction.type}`}
                       role="img"
-                      aria-label={transaction.type === 'income' ? 'Ingreso' : 'Gasto'}
-                      title={transaction.type === 'income' ? 'Ingreso' : 'Gasto'}
+                      aria-label={transaction.type === 'income' ? t('common.income') : t('common.expense')}
+                      title={transaction.type === 'income' ? t('common.income') : t('common.expense')}
                     >
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                         <circle cx="12" cy="12" r="10" />
@@ -708,12 +709,12 @@ export function TransactionsSection({
                   </td>
                   <td>{formatCurrency(transaction.amount)}</td>
                   <td>{transaction.instrumentName ?? '-'}</td>
-                  <td>{transaction.description?.trim() || 'Sin descripción'}</td>
+                  <td>{transaction.description?.trim() || t('common.noDescription')}</td>
                   <td>
                     <div className="table__actions">
-                      <ActionButton iconOnly type="button" icon="eye" label="Ver detalles" onClick={() => setSelectedMovement(transaction)} />
+                      <ActionButton iconOnly type="button" icon="eye" label={t('common.viewDetails')} onClick={() => setSelectedMovement(transaction)} />
                       {transaction.sourceType === 'opening_balance' ? (
-                        <span>Gestionado desde el instrumento</span>
+                        <span>{t('common.managedFromTheInstrument')}</span>
                       ) : (
                         <>
                           {transaction.type === 'expense' && transaction.sourceType === null ? (
@@ -730,16 +731,16 @@ export function TransactionsSection({
                                 }
                               }}
                               icon="copy"
-                              label={duplicatingTransactionId === transaction.id ? 'Duplicando…' : 'Duplicar en Familia'}
+                              label={duplicatingTransactionId === transaction.id ? t('common.copying') : t('common.copyToFamily')}
                             />
                           ) : null}
                           <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => onTransactionEdit(transaction)}
                             icon="edit"
-                            label="Editar"
+                            label={t('common.edit')}
                           />
                           <ActionButton iconOnly className="button button--danger" type="button" onClick={() => onTransactionDelete(transaction.id)}
                             icon="trash"
-                            label="Eliminar"
+                            label={t('common.delete')}
                           />
                         </>
                       )}
@@ -759,20 +760,20 @@ export function TransactionsSection({
       <div className="transaction-pagination">
         <p className="card__subtitle">
           {transactionPagination.total === 0
-            ? 'No hay movimientos para mostrar.'
-            : `Mostrando ${firstVisibleTransaction}-${lastVisibleTransaction} de ${transactionPagination.total} movimientos.`}
+            ? t('common.noTransactionsToDisplay')
+            : t('transactions.showingOfTransactions', { firstVisibleTransaction, lastVisibleTransaction, total: transactionPagination.total })}
         </p>
-        <nav className="transaction-pagination__controls" aria-label="Paginación de movimientos">
+        <nav className="transaction-pagination__controls" aria-label={t('common.transactionPagination')}>
           <ActionButton
             className="button button--secondary"
             type="button"
             disabled={isTransactionsLoading || transactionPagination.page <= 1}
             onClick={() => onPageChange(transactionPagination.page - 1)}
             icon="previous"
-            label="Anterior"
+            label={t('common.previous')}
           />
           <span className="transaction-pagination__status">
-            Página {transactionPagination.page} de {transactionPagination.totalPages}
+            {t('field.page')}{' '}{transactionPagination.page} {t('common.of')}{' '}{transactionPagination.totalPages}
           </span>
           <ActionButton
             className="button button--secondary"
@@ -780,7 +781,7 @@ export function TransactionsSection({
             disabled={isTransactionsLoading || transactionPagination.page >= transactionPagination.totalPages}
             onClick={() => onPageChange(transactionPagination.page + 1)}
             icon="next"
-            label="Siguiente"
+            label={t('common.next')}
           />
         </nav>
       </div>
@@ -789,8 +790,8 @@ export function TransactionsSection({
         <article className="category-card">
           <header className="category-card__header">
             <div>
-              <h3 className="category-card__title">Compras MSI activas</h3>
-              <p className="category-card__meta">Desglose de montos mensuales de compras en meses sin intereses.</p>
+              <h3 className="category-card__title">{t('transactions.activeInterestFreeInstallmentPurchases')}</h3>
+              <p className="category-card__meta">{t('transactions.monthlyBreakdownOfInterestFreeInstallmentPurchases')}</p>
             </div>
           </header>
 
@@ -798,24 +799,24 @@ export function TransactionsSection({
             <table className="table">
               <thead>
                 <tr>
-                  <th>Descripcion</th>
-                  <th>Instrumento</th>
-                  <th>Monto total</th>
-                  <th>Mensual</th>
-                  <th>Meses</th>
-                  <th>Inicio</th>
+                  <th>{t('common.description')}</th>
+                  <th>{t('field.instrument')}</th>
+                  <th>{t('common.totalAmount')}</th>
+                  <th>{t('common.monthly')}</th>
+                  <th>{t('common.months')}</th>
+                  <th>{t('navigation.home')}</th>
                 </tr>
               </thead>
               <tbody>
                 {activeMsiTransactions.length === 0 ? (
                   <tr>
-                    <td colSpan={6}>No hay compras MSI activas.</td>
+                    <td colSpan={6}>{t('transactions.noActiveInterestFreeInstallmentPurchases')}</td>
                   </tr>
                 ) : null}
 
                 {activeMsiTransactions.map((transaction) => (
                   <tr key={`msi-${transaction.id}`}>
-                    <td>{transaction.description ?? 'Compra MSI'}</td>
+                    <td>{transaction.description ?? t('common.interestFreePurchase')}</td>
                     <td>{transaction.instrumentName ?? '-'}</td>
                     <td>{formatCurrency(transaction.amount)}</td>
                     <td>{formatCurrency(transaction.msiMonthlyAmount)}</td>

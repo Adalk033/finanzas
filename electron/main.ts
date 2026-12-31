@@ -1,3 +1,6 @@
+import { updateApplicationMenu } from './application-menu.js'
+import { getLanguage, isLanguage, setLanguage, t } from '../src/i18n/catalog.js'
+import { loadLanguage, saveLanguage } from './language-preference.js'
 import path from 'node:path'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -90,7 +93,7 @@ function showDueNotifications(): void {
     shownNotificationIds.add(reminder.id)
     const notification = new Notification({
       title: reminder.title,
-      body: reminder.body || 'Tienes un recordatorio financiero pendiente.',
+      body: reminder.body || t('desktop.youHaveAPendingFinancialReminder'),
       silent: true,
     })
     notification.on('click', () => {
@@ -124,6 +127,27 @@ function protectDatabaseFiles(dbPath: string): void {
 }
 
 function registerIpcHandlers(): void {
+  ipcMain.handle(IPC_CHANNELS.GET_LANGUAGE, (event) => {
+    assertTrustedIpcEvent(event)
+    return { success: true, data: getLanguage() }
+  })
+  ipcMain.handle(IPC_CHANNELS.SET_LANGUAGE, (event, value: unknown) => {
+    assertTrustedIpcEvent(event)
+    if (!isLanguage(value)) {
+      return { success: false, error: t('settings.unsupportedLanguage') }
+    }
+    if (value === getLanguage()) return { success: true, data: value }
+    try {
+      saveLanguage(app.getPath('userData'), value)
+    } catch {
+      return { success: false, error: t('settings.languageSaveFailed') }
+    }
+    setLanguage(value)
+    updateApplicationMenu()
+    // The renderer's navigation guard also blocks renderer-initiated reloads.
+    event.sender.reload()
+    return { success: true, data: value }
+  })
   ipcMain.handle(
     IPC_CHANNELS.DATABASE_REQUEST,
     (event, payload: LocalRequestPayload) => {
@@ -140,7 +164,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.DATABASE_BACKUP, async (event) => {
     assertTrustedIpcEvent(event)
     const result = await dialog.showSaveDialog({
-      title: 'Guardar respaldo de Finanzas Lit',
+      title: t('desktop.saveFinanzasLitBackup'),
       defaultPath: `finanzas-lit-${new Date().toISOString().slice(0, 10)}.sqlite`,
       filters: [{ name: 'SQLite', extensions: ['sqlite'] }],
     })
@@ -149,13 +173,13 @@ function registerIpcHandlers(): void {
       await backupLocalDb(result.filePath)
       return { success: true, path: result.filePath }
     } catch {
-      return { success: false, error: 'No se pudo crear el respaldo.' }
+      return { success: false, error: t('desktop.theBackupCouldNotBeCreated') }
     }
   })
   ipcMain.handle(IPC_CHANNELS.DATABASE_RESTORE, async (event) => {
     assertTrustedIpcEvent(event)
     const result = await dialog.showOpenDialog({
-      title: 'Restaurar respaldo de Finanzas Lit',
+      title: t('desktop.restoreFinanzasLitBackup'),
       properties: ['openFile'],
       filters: [{ name: 'SQLite', extensions: ['sqlite', 'db'] }],
     })
@@ -165,13 +189,13 @@ function registerIpcHandlers(): void {
       runLocalMaintenance()
       return { success: true }
     } catch {
-      return { success: false, error: 'El respaldo no es valido o no pudo restaurarse.' }
+      return { success: false, error: t('desktop.theBackupIsInvalidOrCouldNotBe') }
     }
   })
   ipcMain.handle(IPC_CHANNELS.TRANSACTIONS_EXPORT_CSV, async (event) => {
     assertTrustedIpcEvent(event)
     const result = await dialog.showSaveDialog({
-      title: 'Exportar movimientos',
+      title: t('desktop.exportTransactions'),
       defaultPath: `movimientos-${new Date().toISOString().slice(0, 10)}.csv`,
       filters: [{ name: 'CSV', extensions: ['csv'] }],
     })
@@ -180,13 +204,13 @@ function registerIpcHandlers(): void {
       fs.writeFileSync(result.filePath, exportTransactionsCsv(), { encoding: 'utf8', mode: 0o600 })
       return { success: true, path: result.filePath }
     } catch {
-      return { success: false, error: 'No se pudieron exportar los movimientos.' }
+      return { success: false, error: t('desktop.transactionsCouldNotBeExported') }
     }
   })
   ipcMain.handle(IPC_CHANNELS.TRANSACTIONS_IMPORT_CSV, async (event) => {
     assertTrustedIpcEvent(event)
     const result = await dialog.showOpenDialog({
-      title: 'Importar movimientos',
+      title: t('desktop.importTransactions'),
       properties: ['openFile'],
       filters: [{ name: 'CSV', extensions: ['csv'] }],
     })
@@ -194,14 +218,14 @@ function registerIpcHandlers(): void {
     try {
       const stat = fs.statSync(result.filePaths[0])
       if (stat.size > 20 * 1024 * 1024) {
-        return { success: false, error: 'El archivo CSV supera el limite de 20 MB.' }
+        return { success: false, error: t('desktop.theCsvFileExceedsThe20MbLimit') }
       }
       return {
         success: true,
         ...importTransactionsCsv(fs.readFileSync(result.filePaths[0], 'utf8')),
       }
     } catch {
-      return { success: false, error: 'El CSV no es valido o no pudo importarse.' }
+      return { success: false, error: t('desktop.theCsvIsInvalidOrCouldNotBe') }
     }
   })
 }
@@ -225,6 +249,8 @@ async function startApp(): Promise<void> {
   if (app.isPackaged) {
     removeObsoleteConnectionDatabase(app.getPath('userData'))
   }
+  setLanguage(loadLanguage(app.getPath('userData')))
+  updateApplicationMenu()
   const dbPath = app.isPackaged
     ? path.join(app.getPath('userData'), 'finanzas.sqlite')
     : path.join(app.getAppPath(), 'finanzas.dev.sqlite')
@@ -255,8 +281,8 @@ async function startApp(): Promise<void> {
 void startApp().catch(() => {
   console.error('No se pudo inicializar el almacenamiento local de Finanzas Lit.')
   dialog.showErrorBox(
-    'Finanzas Lit no pudo iniciar',
-    'No se pudo preparar el almacenamiento local.',
+    t('desktop.finanzasLitCouldNotStart'),
+    t('desktop.localStorageCouldNotBeInitialized'),
   )
   app.quit()
 })

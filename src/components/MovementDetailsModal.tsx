@@ -1,5 +1,6 @@
+import { t } from '../i18n/catalog'
 import type { ReactNode } from 'react'
-import { formatCurrency, formatIsoDate } from '../app/appHelpers'
+import { formatCurrency, formatMonthCount, formatIsoDate } from '../app/appHelpers'
 import type { Movement, Transaction } from '../types/domain'
 import { FormModal } from './FormModal'
 import './MovementDetailsModal.css'
@@ -10,58 +11,58 @@ type MovementDetailsModalProps = {
 }
 
 function getTransactionOrigin(transaction: Transaction): string {
-  if (transaction.sourceType === 'opening_balance') return 'Saldo inicial'
-  if (transaction.sourceType === 'reconciliation') return 'Conciliación'
+  if (transaction.sourceType === 'opening_balance') return t('common.openingBalance')
+  if (transaction.sourceType === 'reconciliation') return t('common.reconciliation')
   if ((transaction.notes ?? '').startsWith('AUTO_ADJUSTMENT_TRANSFER:')
-    || transaction.description === 'Otros (por ajuste)') return 'Ajuste automático'
+    || transaction.description === t('generated.otherAdjustments')) return t('common.automaticAdjustment')
   if (!transaction.affectsBalance || (transaction.notes ?? '').startsWith('NO_BALANCE_IMPACT:')) {
-    return 'Histórico (sin impacto en saldo)'
+    return t('common.historicalDoesNotAffectBalance')
   }
-  if (transaction.sourceType === 'fixed_expense') return 'Gasto fijo'
-  if (transaction.sourceType === 'loan_interest') return 'Intereses de préstamo'
-  if (transaction.sourceType === 'csv_import') return 'Importación de CSV'
-  return 'Manual'
+  if (transaction.sourceType === 'fixed_expense') return t('common.fixedExpense')
+  if (transaction.sourceType === 'loan_interest') return t('common.loanInterest')
+  if (transaction.sourceType === 'csv_import') return t('common.csvImport')
+  return t('common.manual')
 }
 
 export function MovementDetailsModal({ movement, onClose }: MovementDetailsModalProps) {
   const isCardPayment = 'transferDate' in movement
   const fields: Array<[string, ReactNode]> = [
-    ['Fecha', formatIsoDate(isCardPayment ? movement.transferDate : movement.transactionDate)],
-    ['Tipo', isCardPayment ? 'Abono a TDC' : movement.type === 'expense' ? 'Gasto' : 'Ingreso'],
-    ['Monto', formatCurrency(movement.amount)],
-    ['Descripción', movement.description?.trim() || 'Sin descripción'],
+    [t('common.date'), formatIsoDate(isCardPayment ? movement.transferDate : movement.transactionDate)],
+    [t('field.type'), isCardPayment ? t('common.creditCardPayment') : movement.type === 'expense' ? t('common.expense') : t('common.income')],
+    [t('field.amount'), formatCurrency(movement.amount)],
+    [t('field.description'), movement.description?.trim() || t('common.noDescription')],
   ]
 
   if (isCardPayment) {
     fields.push(
-      ['Cuenta de origen', movement.sourceInstrumentName ?? '-'],
-      ['Tarjeta destino', movement.destinationInstrumentName ?? '-'],
-      ['Origen', 'Transferencia'],
-      ['Impacto en saldos', 'Disminuye el saldo de la cuenta de origen y la deuda de la tarjeta.'],
+      [t('common.sourceAccount'), movement.sourceInstrumentName ?? '-'],
+      [t('common.destinationCard'), movement.destinationInstrumentName ?? '-'],
+      [t('common.source'), t('common.transfer')],
+      [t('common.balanceImpact'), t('movementDetails.reducesTheSourceAccountBalanceAndTheCredit')],
     )
   } else {
     fields.push(
-      ['Instrumento', movement.instrumentName ?? '-'],
-      ['Categoría', movement.categoryName ?? 'Sin categoría'],
-      ['Subcategoría', movement.subcategoryName ?? 'Sin subcategoría'],
-      ['Origen', getTransactionOrigin(movement)],
-      ['Afecta el saldo', movement.affectsBalance ? 'Sí' : 'No'],
-      ['Meses sin intereses', movement.isMsi ? 'Sí' : 'No'],
+      [t('field.instrument'), movement.instrumentName ?? '-'],
+      [t('field.category'), movement.categoryName ?? t('common.noCategory')],
+      [t('field.subcategory'), movement.subcategoryName ?? t('common.noSubcategory')],
+      [t('common.source'), getTransactionOrigin(movement)],
+      [t('common.affectsBalance'), movement.affectsBalance ? t('common.yes') : t('common.no')],
+      [t('common.interestFreeInstallments'), movement.isMsi ? t('common.yes') : t('common.no')],
     )
     if (movement.isMsi) {
       fields.push(
-        ['Plazo', `${movement.msiMonths ?? '-'} meses`],
-        ['Monto mensual', formatCurrency(movement.msiMonthlyAmount)],
-        ['Inicio de MSI', formatIsoDate(movement.msiStartDate)],
-        ['Meses restantes', movement.msiRemaining ?? '-'],
+        [t('common.term'), formatMonthCount(movement.msiMonths)],
+        [t('common.monthlyAmount'), formatCurrency(movement.msiMonthlyAmount)],
+        [t('common.installmentStartDate'), formatIsoDate(movement.msiStartDate)],
+        [t('common.monthsRemaining'), movement.msiRemaining ?? '-'],
       )
     }
   }
   const notes = (movement.notes ?? '').replace(/^NO_BALANCE_IMPACT:\s*/, '').trim()
-  fields.push(['Notas', notes || 'Sin notas'])
+  fields.push([t('field.notes'), notes || t('common.noNotes')])
 
   return (
-    <FormModal title="Detalle del movimiento" onClose={onClose}>
+    <FormModal title={t('common.transactionDetails')} onClose={onClose}>
       <dl className="movement-details">
         {fields.map(([label, value]) => (
           <div className="movement-details__field" key={label}>

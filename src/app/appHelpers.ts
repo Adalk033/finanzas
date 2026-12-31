@@ -1,3 +1,4 @@
+import { getLocale, t } from '../i18n/catalog'
 import type {
   Bank,
   BankInput,
@@ -291,10 +292,10 @@ export const EMPTY_SAVINGS_GOAL_FORM: SavingsGoalInput = {
 }
 
 export const FREQUENCY_LABELS: Record<RecurringIncomeFrequency, string> = {
-  weekly: 'Semanal',
-  biweekly: 'Quincenal',
-  monthly: 'Mensual',
-  yearly: 'Anual',
+  weekly: t('common.weekly'),
+  biweekly: t('common.twiceAMonth'),
+  monthly: t('common.monthly'),
+  yearly: t('common.yearly'),
 }
 export const DASHBOARD_CHART_COLORS = [
   'var(--color-chart-neutral)',
@@ -421,66 +422,75 @@ export function formatIsoDate(value: string | null | undefined): string {
     return '-'
   }
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  return match ? `${match[3]}/${match[2]}/${match[1]}` : value
+  if (!match) return value
+  const date = new Date(`${value}T00:00:00Z`)
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(getLocale(), {
+    year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC',
+  }).format(date)
+}
+
+export function formatMonthCount(count: number | null): string {
+  if (count === null) return '-'
+  return t(count === 1 ? 'common.oneMonth' : 'common.monthCount', { count })
 }
 
 export function formatMonth(month: string): string {
-  return new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  return new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${month}-01T00:00:00Z`))
 }
 
 export function getCategoryTypeLabel(type: CategoryType): string {
   if (type === 'income') {
-    return 'Ingreso'
+    return t('common.income')
   }
 
   if (type === 'both') {
-    return 'Ambos'
+    return t('common.both')
   }
 
-  return 'Gasto'
+  return t('common.expense')
 }
 
 export function getBudgetStatusLabel(status: BudgetStatus): string {
   if (status === 'exceeded') {
-    return 'Excedido'
+    return t('common.overBudget')
   }
 
   if (status === 'warning') {
-    return 'Al limite'
+    return t('common.nearLimit')
   }
 
-  return 'Bajo control'
+  return t('common.onTrack')
 }
 
 export function getSimulationScenarioLabel(type: SimulationScenarioType): string {
   if (type === 'msi') {
-    return 'MSI'
+    return t('common.interestFreeInstallments')
   }
 
   if (type === 'loan') {
-    return 'Prestamo'
+    return t('common.loan')
   }
 
-  return 'Compra directa'
+  return t('common.directPurchase')
 }
 
 export function getReminderTypeLabel(type: ReminderType): string {
   if (type === 'payment') {
-    return 'Pago'
+    return t('common.payment')
   }
 
   if (type === 'cutoff') {
-    return 'Corte'
+    return t('common.statementClosing')
   }
 
   if (type === 'subscription') {
-    return 'Suscripcion'
+    return t('common.subscription')
   }
 
   if (type === 'loan') {
-    return 'Prestamo'
+    return t('common.loan')
   }
 
-  return 'Personalizado'
+  return t('common.custom')
 }

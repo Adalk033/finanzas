@@ -1,3 +1,4 @@
+import { t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { FilterChips } from '../FilterChips'
 import {
@@ -38,18 +39,18 @@ export function FamilyDashboardSection({
     <section className="card">
       <header className="card__header dashboard-header">
         <div>
-          <h2 className="card__title">Inicio de Familia</h2>
-          <p className="card__subtitle">Resumen mensual de gastos familiares, separado de tus instrumentos personales.</p>
+          <h2 className="card__title">{t('common.familyOverview')}</h2>
+          <p className="card__subtitle">{t('familyDashboard.monthlyHouseholdSpendingTrackedSeparatelyFromYourPersonal')}</p>
         </div>
         <ActionButton iconOnly className="button button--secondary dashboard-header__reload" type="button" disabled={!hasConfig || isLoading} onClick={onReload}
           icon="refresh"
-          label={isLoading ? 'Cargando...' : 'Recargar'}
+          label={isLoading ? t('common.loading') : t('common.reload')}
         />
       </header>
 
       <div className="section-toolbar">
         <div className="family-month-filter">
-          <label className="form-grid__field" htmlFor="familyDashboardMonth">Mes</label>
+          <label className="form-grid__field" htmlFor="familyDashboardMonth">{t('field.month')}</label>
           <input
             id="familyDashboardMonth"
             className="form-grid__input"
@@ -62,28 +63,28 @@ export function FamilyDashboardSection({
             required
           />
         </div>
-        <ActionButton onClick={clearMonth} icon="reset" label="Limpiar filtros"
+        <ActionButton onClick={clearMonth} icon="reset" label={t('common.clearFilters')}
           disabled={!hasConfig || (!isMonthFiltered && !isLoading)} />
       </div>
       <FilterChips disabled={!hasConfig || isLoading} chips={isMonthFiltered
-        ? [{ key: 'month', label: `Mes: ${formatMonth(selectedMonth)}`, onRemove: clearMonth }]
+        ? [{ key: 'month', label: t('filters.month', { value: formatMonth(selectedMonth) }), onRemove: clearMonth }]
         : []} />
 
-      {!hasConfig ? <p className="message message--info">Abre la aplicacion de escritorio para acceder a tus datos locales.</p> : null}
-      {isLoading ? <p className="message message--info">Cargando gastos del mes...</p> : null}
+      {!hasConfig ? <p className="message message--info">{t('dashboard.openTheDesktopAppToAccessYourLocal')}</p> : null}
+      {isLoading ? <p className="message message--info">{t('common.loadingMonthlyExpenses')}</p> : null}
       {error ? <p className="message message--error">{error}</p> : null}
 
       <div className="dashboard-grid family-dashboard-grid">
         <article className="summary-card">
-          <p className="summary-card__label">Gasto familiar del mes</p>
+          <p className="summary-card__label">{t('common.familySpendingThisMonth')}</p>
           <p className="summary-card__value">{formatCurrency(dashboard.summary.total)}</p>
         </article>
         <article className="summary-card">
-          <p className="summary-card__label">Gastos registrados</p>
+          <p className="summary-card__label">{t('common.recordedExpenses')}</p>
           <p className="summary-card__value">{dashboard.summary.expenseCount}</p>
         </article>
         <article className="summary-card">
-          <p className="summary-card__label">Promedio por gasto</p>
+          <p className="summary-card__label">{t('common.averagePerExpense')}</p>
           <p className="summary-card__value">{formatCurrency(dashboard.summary.averageExpense)}</p>
         </article>
       </div>
@@ -91,11 +92,11 @@ export function FamilyDashboardSection({
       <div className="dashboard-charts">
         <article className="mini-card">
           <header className="mini-card__header">
-            <h3 className="mini-card__title">Gasto por categoria</h3>
-            <p className="mini-card__subtitle">Distribucion del mes seleccionado.</p>
+            <h3 className="mini-card__title">{t('common.spendingByCategory')}</h3>
+            <p className="mini-card__subtitle">{t('common.breakdownForTheSelectedMonth')}</p>
           </header>
           {dashboard.expensesByCategory.length === 0 ? (
-            <p className="card__subtitle">No hay gastos familiares en este mes.</p>
+            <p className="card__subtitle">{t('common.noFamilyExpensesThisMonth')}</p>
           ) : (
             <div className="chart-box">
               <ResponsiveContainer width="100%" height="100%">
@@ -121,7 +122,7 @@ export function FamilyDashboardSection({
                     tickLine={false}
                   />
                   <Tooltip formatter={(value) => formatCurrency(Number(value))} />
-                  <Bar dataKey="total" fill="var(--color-chart-expense)" fillOpacity={0.88} name="Gasto familiar" />
+                  <Bar dataKey="total" fill="var(--color-chart-expense)" fillOpacity={0.88} name={t('common.familySpending')} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -130,8 +131,8 @@ export function FamilyDashboardSection({
 
         <article className="mini-card">
           <header className="mini-card__header">
-            <h3 className="mini-card__title">Tendencia mensual</h3>
-            <p className="mini-card__subtitle">Mes seleccionado y los cinco meses anteriores.</p>
+            <h3 className="mini-card__title">{t('common.monthlyTrend')}</h3>
+            <p className="mini-card__subtitle">{t('familyDashboard.theSelectedMonthAndThePreviousFiveMonths')}</p>
           </header>
           <div className="chart-box">
             <ResponsiveContainer width="100%" height="100%">
@@ -140,7 +141,7 @@ export function FamilyDashboardSection({
                 <XAxis dataKey="month" stroke="var(--color-chart-axis)" tick={{ fill: 'var(--color-chart-label)', fontSize: 11 }} tickLine={false} />
                 <YAxis stroke="var(--color-chart-axis)" tick={{ fill: 'var(--color-chart-label)', fontSize: 11 }} tickLine={false} />
                 <Tooltip formatter={(value) => formatCurrency(Number(value))} />
-                <Bar dataKey="total" fill="var(--color-chart-expense)" fillOpacity={0.88} name="Gasto familiar" />
+                <Bar dataKey="total" fill="var(--color-chart-expense)" fillOpacity={0.88} name={t('common.familySpending')} />
               </BarChart>
             </ResponsiveContainer>
           </div>

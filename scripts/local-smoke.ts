@@ -4,7 +4,9 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import { mock } from 'node:test'
 import Database from 'better-sqlite3'
-import { filterNavigationGroups, NAV_GROUPS } from '../src/app/navigation.js'
+import { filterNavigationGroups, getNavigationGroups } from '../src/app/navigation.js'
+import { getLanguage, isLanguage, setLanguage, t } from '../src/i18n/catalog.js'
+import { loadLanguage, saveLanguage } from '../electron/language-preference.js'
 import { SIDEBAR_GROUP_IDS, type SidebarPreferences } from '../src/types/navigation.js'
 import type { DashboardCashFlowPoint, FinancialInstrument } from '../src/types/domain.js'
 import {
@@ -166,10 +168,30 @@ function requestFailure(
 mock.timers.enable({ apis: ['Date'], now: new Date('2026-07-18T12:00:00Z') })
 
 try {
-  assert.deepEqual(NAV_GROUPS.map((group) => group.id), [...SIDEBAR_GROUP_IDS])
-  assert.equal(NAV_GROUPS.flatMap((group) => group.items).length, 17)
-  assert.deepEqual(filterNavigationGroups('   '), NAV_GROUPS)
+  assert.equal(getLanguage(), 'en')
+  assert.equal(loadLanguage(tempDirectory), 'en')
+  assert.equal(isLanguage('en'), true)
+  assert.equal(isLanguage('es'), true)
+  assert.equal(isLanguage('fr'), false)
+  assert.equal(isLanguage('__proto__'), false)
+  assert.equal(isLanguage({ language: 'en' }), false)
+  saveLanguage(tempDirectory, 'es')
+  assert.equal(loadLanguage(tempDirectory), 'es')
+  saveLanguage(tempDirectory, 'en')
+  assert.equal(loadLanguage(tempDirectory), 'en')
+  assert.equal(t('settings.language'), 'Language')
+  assert.equal(t('generated.cardPayment', { name: 'Cuenta personal' }), 'Card payment: Cuenta personal')
   const matchingSections = (query: string) => filterNavigationGroups(query).flatMap((group) => group.items.map((item) => item.key))
+  assert.deepEqual(matchingSections('Where can I restore a backup?'), ['settings'])
+  assert.deepEqual(matchingSections('language'), ['settings'])
+
+  setLanguage('es')
+  assert.equal(t('settings.language'), 'Idioma')
+  assert.equal(t('generated.cardPayment', { name: 'Cuenta personal' }), 'Pago de tarjeta: Cuenta personal')
+  const navGroups = getNavigationGroups()
+  assert.deepEqual(navGroups.map((group) => group.id), [...SIDEBAR_GROUP_IDS])
+  assert.equal(navGroups.flatMap((group) => group.items).length, 17)
+  assert.deepEqual(filterNavigationGroups('   '), navGroups)
   assert.deepEqual(matchingSections('RÉSPALDO'), ['settings'])
   assert.deepEqual(matchingSections('respal'), ['settings'])
   assert.deepEqual(matchingSections('¿Dónde puedo ver mi copia de seguridad?'), ['settings'])
@@ -192,6 +214,10 @@ try {
   verifyDeprecatedBankColumnsMigration()
   verifyFixedExpensePaymentsMigration()
   initializeLocalDb(databasePath)
+  setLanguage('en')
+  assert.match(requestFailure('/banks', 'POST', { name: '' }), /Name must be between 1 and \d+ characters/)
+  setLanguage('es')
+  assert.match(requestFailure('/banks', 'POST', { name: '' }), /El campo «Nombre» debe tener entre 1 y \d+ caracteres/)
 
   const defaultSidebarPreferences = request<SidebarPreferences>('/sidebar/preferences')
   assert.deepEqual(Object.keys(defaultSidebarPreferences.collapsedGroups), [...SIDEBAR_GROUP_IDS])
@@ -475,7 +501,7 @@ try {
     const expenses = request<Array<{ category: string; total: number }>>(
       '/dashboard/charts/expenses-by-category?period=current_month',
     )
-    assert.deepEqual(expenses, [{ category: 'Sin categoria', total: 14 }])
+    assert.deepEqual(expenses, [{ category: 'Sin categoría', total: 14 }])
     assert.equal(instrumentsBeforeReads.find((item) => item.id === debit.id)?.currentAmount, 10003)
     assert.equal(instrumentsBeforeReads.find((item) => item.id === debitCard.id)?.currentAmount, 103)
     assert.equal(instrumentsBeforeReads.find((item) => item.id === credit.id)?.currentBalance, 5)
@@ -1239,9 +1265,13 @@ try {
   })
   const recurringTransactions = request<Array<{ description: string | null }>>('/transactions')
   assert.equal(
-    recurringTransactions.some((item) => item.description === 'Ingreso automatico: Nomina automatica'),
+    recurringTransactions.some((item) => item.description === 'Ingreso automático: Nomina automatica'),
     true,
   )
+  setLanguage('en')
+  assert.ok(request<Array<{ description: string }>>('/transactions')
+    .some((item) => item.description === 'Automatic income: Nomina automatica'))
+  setLanguage('es')
   const biweeklyIncome = request<{ paymentDay: number | null; secondPaymentDay: number | null }>('/recurring-incomes', 'POST', {
     name: 'Ingreso quincenal',
     instrumentId: debit.id,
@@ -1681,7 +1711,7 @@ try {
     startDate: '2028-02-01',
     isActive: true,
   })
-  assert.match(invalidBiweeklyLoanError, /segundo dia de pago quincenal debe ser posterior/)
+  assert.match(invalidBiweeklyLoanError, /segundo día de pago quincenal debe ser posterior/)
   const balanceBeforePayrollPayment = request<Array<{ id: number; currentAmount: number }>>('/instruments')
     .find((item) => item.id === debit.id)?.currentAmount
   const payrollPayment = request<{

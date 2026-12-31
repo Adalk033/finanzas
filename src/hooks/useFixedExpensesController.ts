@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useMemo, useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import {
@@ -53,13 +54,13 @@ export function useFixedExpensesController({
     ])
 
     if (!expensesResult.success) {
-      setFixedExpenseError(expensesResult.error ?? 'No se pudieron cargar los gastos fijos.')
+      setFixedExpenseError(expensesResult.error ?? t('feedback.fixedExpensesCouldNotBeLoaded'))
     } else {
       setFixedExpenses(expensesResult.data ?? [])
     }
 
     if (!paymentsResult.success) {
-      setFixedExpenseError(paymentsResult.error ?? 'No se pudo cargar el historial de pagos.')
+      setFixedExpenseError(paymentsResult.error ?? t('feedback.paymentHistoryCouldNotBeLoaded'))
     } else {
       setFixedExpensePayments(paymentsResult.data ?? [])
     }
@@ -89,7 +90,7 @@ export function useFixedExpensesController({
     setFixedExpenseMessage('')
 
     if (fixedExpenseForm.estimatedAmount <= 0) {
-      setFixedExpenseError('Ingresa un monto estimado mayor a cero.')
+      setFixedExpenseError(t('feedback.enterAnEstimatedAmountGreaterThanZero'))
       return
     }
 
@@ -102,17 +103,17 @@ export function useFixedExpensesController({
     if (editingFixedExpenseId === null) {
       const created = await apiClient.createFixedExpense(payload)
       if (!created.success) {
-        setFixedExpenseError(created.error ?? 'No se pudo crear el gasto fijo.')
+        setFixedExpenseError(created.error ?? t('feedback.theFixedExpenseCouldNotBeCreated'))
         return
       }
-      setFixedExpenseMessage('Gasto fijo creado correctamente.')
+      setFixedExpenseMessage(t('feedback.fixedExpenseCreatedSuccessfully'))
     } else {
       const updated = await apiClient.updateFixedExpense(editingFixedExpenseId, payload)
       if (!updated.success) {
-        setFixedExpenseError(updated.error ?? 'No se pudo actualizar el gasto fijo.')
+        setFixedExpenseError(updated.error ?? t('feedback.theFixedExpenseCouldNotBeUpdated'))
         return
       }
-      setFixedExpenseMessage('Gasto fijo actualizado correctamente.')
+      setFixedExpenseMessage(t('feedback.fixedExpenseUpdatedSuccessfully'))
     }
 
     resetFixedExpenseEditor()
@@ -125,11 +126,11 @@ export function useFixedExpensesController({
 
     const deleted = await apiClient.deleteFixedExpense(fixedExpenseId)
     if (!deleted.success) {
-      setFixedExpenseError(deleted.error ?? 'No se pudo eliminar el gasto fijo.')
+      setFixedExpenseError(deleted.error ?? t('feedback.theFixedExpenseCouldNotBeDeleted'))
       return
     }
 
-    setFixedExpenseMessage('Gasto fijo eliminado correctamente.')
+    setFixedExpenseMessage(t('feedback.fixedExpenseDeletedSuccessfully'))
     if (editingFixedExpenseId === fixedExpenseId) {
       resetFixedExpenseEditor()
     }
@@ -151,7 +152,7 @@ export function useFixedExpensesController({
     event.preventDefault()
 
     if (!selectedFixedExpenseId) {
-      setFixedExpenseError('Primero selecciona un gasto fijo.')
+      setFixedExpenseError(t('feedback.selectAFixedExpenseFirst'))
       return
     }
 
@@ -159,7 +160,7 @@ export function useFixedExpensesController({
     setFixedExpenseMessage('')
 
     if (fixedExpensePaymentForm.amount <= 0) {
-      setFixedExpenseError('Ingresa un monto de pago mayor a cero.')
+      setFixedExpenseError(t('feedback.enterAPaymentAmountGreaterThanZero'))
       return
     }
 
@@ -171,11 +172,11 @@ export function useFixedExpensesController({
 
     const created = await apiClient.createFixedExpensePayment(selectedFixedExpenseId, payload)
     if (!created.success) {
-      setFixedExpenseError(created.error ?? 'No se pudo registrar el pago mensual.')
+      setFixedExpenseError(created.error ?? t('feedback.theMonthlyPaymentCouldNotBeRecorded'))
       return
     }
 
-    setFixedExpenseMessage('Pago mensual registrado correctamente.')
+    setFixedExpenseMessage(t('feedback.monthlyPaymentRecordedSuccessfully'))
     resetFixedExpensePaymentForm()
     await loadFixedExpenses()
   }
@@ -186,11 +187,11 @@ export function useFixedExpensesController({
 
     const deleted = await apiClient.deleteFixedExpensePayment(fixedExpenseId, paymentId)
     if (!deleted.success) {
-      setFixedExpenseError(deleted.error ?? 'No se pudo eliminar el pago mensual.')
+      setFixedExpenseError(deleted.error ?? t('feedback.theMonthlyPaymentCouldNotBeDeleted'))
       return
     }
 
-    setFixedExpenseMessage('Pago mensual eliminado correctamente.')
+    setFixedExpenseMessage(t('feedback.monthlyPaymentDeletedSuccessfully'))
     await loadFixedExpenses()
   }
 

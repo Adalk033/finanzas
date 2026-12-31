@@ -1,3 +1,4 @@
+import { t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { FormModal } from '../FormModal'
 import { useState, type SyntheticEvent } from 'react'
@@ -49,11 +50,11 @@ function formatRecurringIncomeSchedule(income: RecurringIncome): string {
   const label = FREQUENCY_LABELS[income.frequency]
   if (income.frequency === 'biweekly') {
     return income.paymentDay !== null && income.secondPaymentDay !== null
-      ? `${label} · dias ${income.paymentDay} y ${income.secondPaymentDay}`
-      : `${label} · cada 14 dias`
+      ? t('subscriptions.daysAnd', { label, paymentDay: income.paymentDay, secondPaymentDay: income.secondPaymentDay })
+      : t('subscriptions.every14Days', { label })
   }
   if ((income.frequency === 'monthly' || income.frequency === 'yearly') && income.paymentDay !== null) {
-    return `${label} · dia ${income.paymentDay}`
+    return t('subscriptions.day', { label, paymentDay: income.paymentDay })
   }
   return label
 }
@@ -96,8 +97,8 @@ export function SubscriptionsSection({
   return (
     <section className="card">
       <header className="card__header">
-        <h2 className="card__title">Suscripciones</h2>
-        <p className="card__subtitle">Listado y gestion de cargos recurrentes por instrumento y ciclo.</p>
+        <h2 className="card__title">{t('navigation.subscriptions')}</h2>
+        <p className="card__subtitle">{t('subscriptions.manageRecurringChargesByInstrumentAndBillingCycle')}</p>
       </header>
 
       <div className="section-stack">
@@ -111,17 +112,17 @@ export function SubscriptionsSection({
               setIsFormOpen((value) => !value)
             }}
               icon={isFormVisible ? 'close' : 'plus'}
-              label={isFormVisible ? 'Ocultar formulario' : 'Nueva suscripcion'}
+              label={isFormVisible ? t('common.hideForm') : t('common.newSubscription')}
             />
             <div className="section-toolbar__spacer" />
-            <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReload} icon="refresh" label="Recargar" />
+            <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReload} icon="refresh" label={t('common.reload')} />
           </div>
 
           {isFormVisible ? (
-            <FormModal title={editingSubscriptionId === null ? "Nueva suscripción" : "Editar suscripción"} onClose={() => { onReset(); setIsFormOpen(false) }} error={subscriptionError} message={subscriptionMessage}>
-              <p className="mini-card__subtitle">Define monto, ciclo y proximo cargo esperado.</p>
+            <FormModal title={editingSubscriptionId === null ? t('common.newSubscription') : t('common.editSubscription')} onClose={() => { onReset(); setIsFormOpen(false) }} error={subscriptionError} message={subscriptionMessage}>
+              <p className="mini-card__subtitle">{t('subscriptions.setTheAmountBillingCycleAndExpectedNext')}</p>
               <form className="form-grid" onSubmit={onSubmit}>
-                <label className="form-grid__field" htmlFor="subscriptionName">Nombre</label>
+                <label className="form-grid__field" htmlFor="subscriptionName">{t('field.name')}</label>
                 <input
                   id="subscriptionName"
                   className="form-grid__input"
@@ -132,7 +133,7 @@ export function SubscriptionsSection({
                   required
                 />
 
-                <label className="form-grid__field" htmlFor="subscriptionInstrument">Instrumento</label>
+                <label className="form-grid__field" htmlFor="subscriptionInstrument">{t('field.instrument')}</label>
                 <select
                   id="subscriptionInstrument"
                   className="form-grid__input"
@@ -140,13 +141,13 @@ export function SubscriptionsSection({
                   onChange={(event) => onSubscriptionFormChange({ ...subscriptionForm, instrumentId: Number(event.target.value) })}
                   required
                 >
-                  <option value={0}>Selecciona instrumento</option>
+                  <option value={0}>{t('common.selectAnInstrument')}</option>
                   {instruments.filter((instrument) => instrument.isActive).map((instrument) => (
                     <option key={instrument.id} value={instrument.id}>{instrument.name}</option>
                   ))}
                 </select>
 
-                <label className="form-grid__field" htmlFor="subscriptionAmount">Monto</label>
+                <label className="form-grid__field" htmlFor="subscriptionAmount">{t('field.amount')}</label>
                 <NumberInput
                   id="subscriptionAmount"
                   className="form-grid__input"
@@ -158,7 +159,7 @@ export function SubscriptionsSection({
                   required
                 />
 
-                <label className="form-grid__field" htmlFor="subscriptionCycle">Ciclo</label>
+                <label className="form-grid__field" htmlFor="subscriptionCycle">{t('common.cycle')}</label>
                 <select
                   id="subscriptionCycle"
                   className="form-grid__input"
@@ -170,7 +171,7 @@ export function SubscriptionsSection({
                   <option value="weekly">{FREQUENCY_LABELS.weekly}</option>
                 </select>
 
-                <label className="form-grid__field" htmlFor="subscriptionBillingDay">Dia de cargo</label>
+                <label className="form-grid__field" htmlFor="subscriptionBillingDay">{t('common.billingDay')}</label>
                 <NumberInput
                   id="subscriptionBillingDay"
                   className="form-grid__input"
@@ -181,7 +182,7 @@ export function SubscriptionsSection({
                   onValueChange={(billingDay) => onSubscriptionFormChange({ ...subscriptionForm, billingDay })}
                 />
 
-                <label className="form-grid__field" htmlFor="subscriptionNextBilling">Proximo cargo</label>
+                <label className="form-grid__field" htmlFor="subscriptionNextBilling">{t('common.nextCharge')}</label>
                 <input
                   id="subscriptionNextBilling"
                   className="form-grid__input"
@@ -190,7 +191,7 @@ export function SubscriptionsSection({
                   onChange={(event) => onSubscriptionFormChange({ ...subscriptionForm, nextBilling: event.target.value })}
                 />
 
-                <label className="form-grid__field" htmlFor="subscriptionCategory">Categoria</label>
+                <label className="form-grid__field" htmlFor="subscriptionCategory">{t('common.category')}</label>
                 <select
                   id="subscriptionCategory"
                   className="form-grid__input"
@@ -200,13 +201,13 @@ export function SubscriptionsSection({
                     onSubscriptionFormChange({ ...subscriptionForm, categoryId: nextCategoryId, subcategoryId: null })
                   }}
                 >
-                  <option value="">Sin categoria</option>
+                  <option value="">{t('common.noCategory')}</option>
                   {expenseCategoryOptions.map((category) => (
                     <option key={category.id} value={category.id}>{category.name}</option>
                   ))}
                 </select>
 
-                <label className="form-grid__field" htmlFor="subscriptionSubcategory">Subcategoria</label>
+                <label className="form-grid__field" htmlFor="subscriptionSubcategory">{t('common.subcategory')}</label>
                 <select
                   id="subscriptionSubcategory"
                   className="form-grid__input"
@@ -217,28 +218,28 @@ export function SubscriptionsSection({
                   }}
                   disabled={!selectedSubscriptionCategory}
                 >
-                  <option value="">Sin subcategoria</option>
+                  <option value="">{t('common.noSubcategory')}</option>
                   {(selectedSubscriptionCategory?.subcategories ?? []).map((subcategory) => (
                     <option key={subcategory.id} value={subcategory.id}>{subcategory.name}</option>
                   ))}
                 </select>
 
-                <label className="form-grid__field" htmlFor="subscriptionNotes">Notas</label>
+                <label className="form-grid__field" htmlFor="subscriptionNotes">{t('field.notes')}</label>
                 <input
                   id="subscriptionNotes"
                   className="form-grid__input"
                   type="text"
                   value={subscriptionForm.notes}
                   onChange={(event) => onSubscriptionFormChange({ ...subscriptionForm, notes: event.target.value })}
-                  placeholder="Opcional"
+                  placeholder={t('common.optional')}
                 />
 
                 <div className="form-grid__actions">
                   <ActionButton className="button button--primary" type="submit" disabled={!hasConfig || instruments.length === 0}
                     icon="save"
-                    label={editingSubscriptionId === null ? 'Crear suscripcion' : 'Guardar cambios'}
+                    label={editingSubscriptionId === null ? t('common.createSubscription') : t('common.saveChanges')}
                   />
-                  <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset} icon="reset" label="Limpiar" />
+                  <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset} icon="reset" label={t('common.clear')} />
                 </div>
               </form>
             </FormModal>
@@ -246,17 +247,17 @@ export function SubscriptionsSection({
 
         <section className="mini-card">
           <header className="mini-card__header">
-            <h3 className="mini-card__title">Resumen</h3>
-            <p className="mini-card__subtitle">Vista rapida del comportamiento recurrente.</p>
+            <h3 className="mini-card__title">{t('navigation.overview')}</h3>
+            <p className="mini-card__subtitle">{t('common.atAGlance')}</p>
           </header>
 
           <div className="summary-grid">
             <article className="summary-card">
-              <p className="summary-card__label">Suscripciones activas</p>
+              <p className="summary-card__label">{t('common.activeSubscriptions')}</p>
               <p className="summary-card__value">{subscriptions.length}</p>
             </article>
             <article className="summary-card">
-              <p className="summary-card__label">Total mensual aproximado</p>
+              <p className="summary-card__label">{t('common.estimatedMonthlyTotal')}</p>
               <p className="summary-card__value">{formatCurrency(subscriptions.reduce((total, item) => total + item.amount, 0))}</p>
             </article>
           </div>
@@ -270,24 +271,24 @@ export function SubscriptionsSection({
         <table className="table">
           <thead>
             <tr>
-              <th>Nombre</th>
-              <th>Instrumento</th>
-              <th>Monto</th>
-              <th>Ciclo</th>
-              <th>Proximo cargo</th>
-              <th>Acciones</th>
+              <th>{t('field.name')}</th>
+              <th>{t('field.instrument')}</th>
+              <th>{t('field.amount')}</th>
+              <th>{t('common.cycle')}</th>
+              <th>{t('common.nextCharge')}</th>
+              <th>{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody>
             {isSubscriptionsLoading ? (
               <tr>
-                <td colSpan={6}>Cargando suscripciones...</td>
+                <td colSpan={6}>{t('common.loadingSubscriptions')}</td>
               </tr>
             ) : null}
 
             {!isSubscriptionsLoading && subscriptions.length === 0 ? (
               <tr>
-                <td colSpan={6}>No hay suscripciones registradas.</td>
+                <td colSpan={6}>{t('common.noSubscriptionsRecorded')}</td>
               </tr>
             ) : null}
 
@@ -303,11 +304,11 @@ export function SubscriptionsSection({
                     <div className="table__actions">
                       <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => onEdit(subscription)}
                         icon="edit"
-                        label="Editar"
+                        label={t('common.edit')}
                       />
                       <ActionButton iconOnly className="button button--danger" type="button" onClick={() => onDelete(subscription.id)}
                         icon="trash"
-                        label="Eliminar"
+                        label={t('common.delete')}
                       />
                     </div>
                   </td>
@@ -320,21 +321,21 @@ export function SubscriptionsSection({
 
       <article className="mini-card">
         <header className="mini-card__header">
-          <h3 className="mini-card__title">Ingresos recurrentes</h3>
+          <h3 className="mini-card__title">{t('common.recurringIncome')}</h3>
           <p className="mini-card__subtitle">
-            Genera automaticamente nomina, renta u otros ingresos programados.
+            {t('subscriptions.automaticallyRecordPayrollRentOrOtherScheduledIncome')}
           </p>
         </header>
         <div className="section-toolbar">
           <ActionButton className="button button--primary" type="button" onClick={() => { onRecurringIncomeReset(); setIsRecurringIncomeFormOpen(true) }}
             icon="plus"
-            label="Nuevo ingreso recurrente"
+            label={t('common.newRecurringIncome')}
           />
         </div>
         {isRecurringIncomeFormOpen || editingRecurringIncomeId !== null ? (
-          <FormModal title={editingRecurringIncomeId === null ? "Nuevo ingreso recurrente" : "Editar ingreso recurrente"} onClose={() => { onRecurringIncomeReset(); setIsRecurringIncomeFormOpen(false) }} error={recurringIncomeError} message={recurringIncomeMessage}>
+          <FormModal title={editingRecurringIncomeId === null ? t('common.newRecurringIncome') : t('common.editRecurringIncome')} onClose={() => { onRecurringIncomeReset(); setIsRecurringIncomeFormOpen(false) }} error={recurringIncomeError} message={recurringIncomeMessage}>
           <form className="form-grid" onSubmit={onRecurringIncomeSubmit}>
-          <label className="form-grid__field" htmlFor="recurringIncomeName">Nombre</label>
+          <label className="form-grid__field" htmlFor="recurringIncomeName">{t('field.name')}</label>
           <input
             id="recurringIncomeName"
             className="form-grid__input"
@@ -345,7 +346,7 @@ export function SubscriptionsSection({
             })}
             required
           />
-          <label className="form-grid__field" htmlFor="recurringIncomeInstrument">Cuenta</label>
+          <label className="form-grid__field" htmlFor="recurringIncomeInstrument">{t('common.account')}</label>
           <select
             id="recurringIncomeInstrument"
             className="form-grid__input"
@@ -356,12 +357,12 @@ export function SubscriptionsSection({
             })}
             required
           >
-            <option value={0}>Selecciona una cuenta</option>
+            <option value={0}>{t('common.selectAnAccount')}</option>
             {incomeInstruments.map((instrument) => (
               <option key={instrument.id} value={instrument.id}>{instrument.name}</option>
             ))}
           </select>
-          <label className="form-grid__field" htmlFor="recurringIncomeCategory">Categoria</label>
+          <label className="form-grid__field" htmlFor="recurringIncomeCategory">{t('common.category')}</label>
           <select
             id="recurringIncomeCategory"
             className="form-grid__input"
@@ -372,12 +373,12 @@ export function SubscriptionsSection({
               subcategoryId: null,
             })}
           >
-            <option value="">Sin categoria</option>
+            <option value="">{t('common.noCategory')}</option>
             {incomeCategories.map((category) => (
               <option key={category.id} value={category.id}>{category.name}</option>
             ))}
           </select>
-          <label className="form-grid__field" htmlFor="recurringIncomeAmount">Monto</label>
+          <label className="form-grid__field" htmlFor="recurringIncomeAmount">{t('field.amount')}</label>
           <NumberInput
             id="recurringIncomeAmount"
             className="form-grid__input"
@@ -391,7 +392,7 @@ export function SubscriptionsSection({
             })}
             required
           />
-          <label className="form-grid__field" htmlFor="recurringIncomeFrequency">Frecuencia</label>
+          <label className="form-grid__field" htmlFor="recurringIncomeFrequency">{t('field.frequency')}</label>
           <select
             id="recurringIncomeFrequency"
             className="form-grid__input"
@@ -413,7 +414,7 @@ export function SubscriptionsSection({
           </select>
           {recurringIncomeForm.frequency === 'biweekly' ? (
             <>
-              <label className="form-grid__field" htmlFor="recurringIncomeFirstPaymentDay">Primer dia de pago</label>
+              <label className="form-grid__field" htmlFor="recurringIncomeFirstPaymentDay">{t('common.firstPaymentDay')}</label>
               <NumberInput
                 id="recurringIncomeFirstPaymentDay"
                 className="form-grid__input"
@@ -426,7 +427,7 @@ export function SubscriptionsSection({
                   paymentDay,
                 })}
               />
-              <label className="form-grid__field" htmlFor="recurringIncomeSecondPaymentDay">Segundo dia de pago</label>
+              <label className="form-grid__field" htmlFor="recurringIncomeSecondPaymentDay">{t('common.secondPaymentDay')}</label>
               <NumberInput
                 id="recurringIncomeSecondPaymentDay"
                 className="form-grid__input"
@@ -440,11 +441,11 @@ export function SubscriptionsSection({
                 })}
               />
               {recurringIncomeForm.secondPaymentDay === null ? (
-                <p className="mini-card__subtitle">Este registro existente seguira repitiendose cada 14 dias hasta que definas ambos dias.</p>
+                <p className="mini-card__subtitle">{t('subscriptions.thisRecordWillContinueRepeatingEvery14Days')}</p>
               ) : null}
             </>
           ) : null}
-          <label className="form-grid__field" htmlFor="recurringIncomeNext">Proximo ingreso</label>
+          <label className="form-grid__field" htmlFor="recurringIncomeNext">{t('common.nextIncome')}</label>
           <input
             id="recurringIncomeNext"
             className="form-grid__input"
@@ -459,9 +460,9 @@ export function SubscriptionsSection({
           <div className="form-grid__actions">
             <ActionButton className="button button--primary" type="submit" disabled={!hasConfig}
               icon="save"
-              label={editingRecurringIncomeId === null ? 'Crear ingreso recurrente' : 'Guardar cambios'}
+              label={editingRecurringIncomeId === null ? t('common.createRecurringIncome') : t('common.saveChanges')}
             />
-            <ActionButton iconOnly className="button button--secondary" type="button" onClick={onRecurringIncomeReset} icon="reset" label="Limpiar" />
+            <ActionButton iconOnly className="button button--secondary" type="button" onClick={onRecurringIncomeReset} icon="reset" label={t('common.clear')} />
           </div>
         </form>
           </FormModal>
@@ -471,14 +472,14 @@ export function SubscriptionsSection({
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Nombre</th><th>Cuenta</th><th>Monto</th><th>Frecuencia</th><th>Proximo</th><th>Acciones</th></tr>
+              <tr><th>{t('field.name')}</th><th>{t('common.account')}</th><th>{t('field.amount')}</th><th>{t('field.frequency')}</th><th>{t('common.next')}</th><th>{t('common.actions')}</th></tr>
             </thead>
             <tbody>
               {recurringIncomes.length === 0 ? (
-                <tr><td colSpan={6}>No hay ingresos recurrentes.</td></tr>
+                <tr><td colSpan={6}>{t('common.noRecurringIncomeRecorded')}</td></tr>
               ) : recurringIncomes.map((income) => (
                 <tr key={income.id}>
-                  <td>{income.name}{income.isActive ? '' : ' · Archivado'}</td>
+                  <td>{income.name}{income.isActive ? '' : t('common.archived')}</td>
                   <td>{income.instrumentName ?? '-'}</td>
                   <td>{formatCurrency(income.amount)}</td>
                   <td>{formatRecurringIncomeSchedule(income)}</td>
@@ -487,11 +488,11 @@ export function SubscriptionsSection({
                     <div className="table__actions">
                       <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => onRecurringIncomeEdit(income)}
                         icon="edit"
-                        label="Editar"
+                        label={t('common.edit')}
                       />
                       <ActionButton iconOnly className="button button--danger" type="button" onClick={() => onRecurringIncomeDelete(income.id)}
                         icon="archive"
-                        label="Archivar"
+                        label={t('common.archive')}
                       />
                     </div>
                   </td>

@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import { EMPTY_BANK_FORM, toEditableBank } from '../app/appHelpers'
@@ -22,7 +23,7 @@ export function useBanksController({ loadInstruments }: UseBanksControllerParams
     const result = await apiClient.getBanks()
 
     if (!result.success) {
-      setBankError(result.error ?? 'No se pudo cargar bancos.')
+      setBankError(result.error ?? t('feedback.banksCouldNotBeLoaded'))
       setIsBanksLoading(false)
       return
     }
@@ -54,19 +55,19 @@ export function useBanksController({ loadInstruments }: UseBanksControllerParams
     if (editingBankId === null) {
       const created = await apiClient.createBank(payload)
       if (!created.success) {
-        setBankError(created.error ?? 'No se pudo crear el banco.')
+        setBankError(created.error ?? t('feedback.theBankCouldNotBeCreated'))
         return
       }
 
-      setBankMessage('Banco creado correctamente.')
+      setBankMessage(t('feedback.bankCreatedSuccessfully'))
     } else {
       const updated = await apiClient.updateBank(editingBankId, payload)
       if (!updated.success) {
-        setBankError(updated.error ?? 'No se pudo actualizar el banco.')
+        setBankError(updated.error ?? t('feedback.theBankCouldNotBeUpdated'))
         return
       }
 
-      setBankMessage('Banco actualizado correctamente.')
+      setBankMessage(t('feedback.bankUpdatedSuccessfully'))
     }
 
     resetBankEditor()
@@ -80,11 +81,11 @@ export function useBanksController({ loadInstruments }: UseBanksControllerParams
     const deleted = await apiClient.deleteBank(id)
 
     if (!deleted.success) {
-      setBankError(deleted.error ?? 'No se pudo eliminar el banco.')
+      setBankError(deleted.error ?? t('feedback.theBankCouldNotBeDeleted'))
       return
     }
 
-    setBankMessage('Banco eliminado correctamente.')
+    setBankMessage(t('feedback.bankDeletedSuccessfully'))
     if (editingBankId === id) {
       resetBankEditor()
     }

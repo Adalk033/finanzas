@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useEffect, useRef, useState } from 'react'
 import { apiClient } from '../api/client'
 import type { DatabaseStatus } from './useLocalDatabase'
@@ -19,7 +20,7 @@ export function useSidebarPreferences(databaseStatus: DatabaseStatus) {
         setPreferences(result.data)
         setError('')
       } else {
-        setError(result.error ?? 'No se pudieron cargar las preferencias del menú.')
+        setError(result.error ?? t('feedback.menuPreferencesCouldNotBeLoaded'))
       }
     })
     return () => { active = false }
@@ -38,7 +39,7 @@ export function useSidebarPreferences(databaseStatus: DatabaseStatus) {
       if (result.success && result.data) {
         setPreferences(result.data)
       } else {
-        setError(result.error ?? 'No se pudo guardar la preferencia del menú. Intenta de nuevo.')
+        setError(result.error ?? t('feedback.theMenuPreferenceCouldNotBeSavedTry'))
       }
     } finally {
       savingRef.current = false

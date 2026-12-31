@@ -1,3 +1,4 @@
+import { t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { FilterChips, type FilterChip } from '../FilterChips'
 import { FilterOptions } from '../FilterOptions'
@@ -63,19 +64,19 @@ export function FamilyExpensesSection({
   const isDefaultMonth = filters.months.length === 1 && filters.months[0] === CURRENT_MONTH_ISO
   const activeChips: FilterChip[] = isDefaultMonth ? [] : filters.months.map((month) => ({
     key: `month-${month}`,
-    label: `Mes: ${formatMonth(month)}`,
+    label: t('filters.month', { value: formatMonth(month) }),
     onRemove: () => { void onApplyFilters({ ...filters, months: filters.months.filter((value) => value !== month) }) },
   }))
   const categoryIds = filters.categoryIds ?? []
   activeChips.push(...categoryIds.map((id) => ({
     key: `category-${id}`,
-    label: `Categoría: ${categories.find((category) => category.id === id)?.name ?? id}`,
+    label: t('familyExpenses.category', { p0: categories.find((category) => category.id === id)?.name ?? id }),
     onRemove: () => { void onApplyFilters({ ...filters, categoryIds: categoryIds.filter((value) => value !== id) }) },
   })))
   if (filters.search?.trim()) {
     activeChips.push({
       key: 'search',
-      label: `Búsqueda: ${filters.search.trim()}`,
+      label: t('familyExpenses.search', { search: filters.search.trim() }),
       onRemove: () => { void onApplyFilters({ ...filters, search: '' }) },
     })
   }
@@ -90,12 +91,12 @@ export function FamilyExpensesSection({
   return (
     <section className="card">
       <header className="card__header">
-        <h2 className="card__title">Gastos de Familia</h2>
-        <p className="card__subtitle">Registro mensual independiente de cuentas, tarjetas y demás instrumentos personales.</p>
+        <h2 className="card__title">{t('common.familyExpenses')}</h2>
+        <p className="card__subtitle">{t('familyExpenses.monthlyTrackingSeparateFromPersonalAccountsCardsAnd')}</p>
       </header>
 
       <div className="family-month-filter">
-        <label className="form-grid__field" htmlFor="familyExpenseMonth">Ir al mes</label>
+        <label className="form-grid__field" htmlFor="familyExpenseMonth">{t('common.goToMonth')}</label>
         <input
           id="familyExpenseMonth"
           className="form-grid__input"
@@ -117,26 +118,26 @@ export function FamilyExpensesSection({
           setIsFormOpen((value) => !value)
         }}
           icon={isFormVisible ? 'close' : 'plus'}
-          label={isFormVisible ? 'Ocultar formulario' : 'Nuevo gasto familiar'}
+          label={isFormVisible ? t('common.hideForm') : t('common.newFamilyExpense')}
         />
         <div className="filter-actions">
           <ActionButton aria-haspopup="dialog" onClick={() => {
             setMonthToAdd('')
             setFilterDraft({ ...filters })
-          }} icon="filter" label="Filtros" />
-          <ActionButton onClick={clearFilters} icon="reset" label="Limpiar filtros"
+          }} icon="filter" label={t('common.filters')} />
+          <ActionButton onClick={clearFilters} icon="reset" label={t('common.clearFilters')}
             disabled={!hasConfig || (activeChips.length === 0 && !isLoading)} />
         </div>
         <div className="section-toolbar__spacer" />
-        <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReload} icon="refresh" label="Recargar" />
+        <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReload} icon="refresh" label={t('common.reload')} />
       </div>
       <FilterChips chips={activeChips} disabled={!hasConfig || isLoading} />
 
       <div className="section-stack">
         {isFormVisible ? (
-            <FormModal title={editingId === null ? "Nuevo gasto familiar" : "Editar gasto familiar"} onClose={() => { onReset(); setIsFormOpen(false) }} error={error} message={message}>
+            <FormModal title={editingId === null ? t('common.newFamilyExpense') : t('common.editFamilyExpense')} onClose={() => { onReset(); setIsFormOpen(false) }} error={error} message={message}>
               <form className="form-grid" onSubmit={onSubmit}>
-                <label className="form-grid__field" htmlFor="familyExpenseDescription">Descripcion</label>
+                <label className="form-grid__field" htmlFor="familyExpenseDescription">{t('common.description')}</label>
                 <input
                   id="familyExpenseDescription"
                   className="form-grid__input"
@@ -144,11 +145,11 @@ export function FamilyExpensesSection({
                   maxLength={255}
                   value={form.description}
                   onChange={(event) => onFormChange({ ...form, description: event.target.value })}
-                  placeholder="Despensa, limpieza, reparacion..."
+                  placeholder={t('common.groceriesCleaningRepairs')}
                   required
                 />
 
-                <label className="form-grid__field" htmlFor="familyExpenseAmount">Monto</label>
+                <label className="form-grid__field" htmlFor="familyExpenseAmount">{t('field.amount')}</label>
                 <NumberInput
                   id="familyExpenseAmount"
                   className="form-grid__input"
@@ -160,7 +161,7 @@ export function FamilyExpensesSection({
                   required
                 />
 
-                <label className="form-grid__field" htmlFor="familyExpenseDate">Fecha</label>
+                <label className="form-grid__field" htmlFor="familyExpenseDate">{t('common.date')}</label>
                 <input
                   id="familyExpenseDate"
                   className="form-grid__input"
@@ -170,7 +171,7 @@ export function FamilyExpensesSection({
                   required
                 />
 
-                <label className="form-grid__field" htmlFor="familyExpenseCategory">Categoria</label>
+                <label className="form-grid__field" htmlFor="familyExpenseCategory">{t('common.category')}</label>
                 <select
                   id="familyExpenseCategory"
                   className="form-grid__input"
@@ -181,11 +182,11 @@ export function FamilyExpensesSection({
                     subcategoryId: null,
                   })}
                 >
-                  <option value="">Sin categoria</option>
+                  <option value="">{t('common.noCategory')}</option>
                   {expenseCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
                 </select>
 
-                <label className="form-grid__field" htmlFor="familyExpenseSubcategory">Subcategoria</label>
+                <label className="form-grid__field" htmlFor="familyExpenseSubcategory">{t('common.subcategory')}</label>
                 <select
                   id="familyExpenseSubcategory"
                   className="form-grid__input"
@@ -196,30 +197,30 @@ export function FamilyExpensesSection({
                   })}
                   disabled={subcategories.length === 0}
                 >
-                  <option value="">Sin subcategoria</option>
+                  <option value="">{t('common.noSubcategory')}</option>
                   {subcategories.filter((subcategory) => subcategory.isActive).map((subcategory) => (
                     <option key={subcategory.id} value={subcategory.id}>{subcategory.name}</option>
                   ))}
                 </select>
 
-                <label className="form-grid__field" htmlFor="familyExpenseNotes">Notas</label>
+                <label className="form-grid__field" htmlFor="familyExpenseNotes">{t('field.notes')}</label>
                 <textarea
                   id="familyExpenseNotes"
                   className="form-grid__input"
                   maxLength={2000}
                   value={form.notes}
                   onChange={(event) => onFormChange({ ...form, notes: event.target.value })}
-                  placeholder="Opcional"
+                  placeholder={t('common.optional')}
                 />
 
                 <div className="form-grid__actions">
                   <ActionButton className="button button--primary" type="submit" disabled={!hasConfig}
                     icon={editingId === null ? 'plus' : 'save'}
-                    label={editingId === null ? 'Registrar gasto' : 'Guardar cambios'}
+                    label={editingId === null ? t('common.recordExpense') : t('common.saveChanges')}
                   />
                   <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset}
                     icon={editingId === null ? 'reset' : 'close'}
-                    label={editingId === null ? 'Limpiar' : 'Cancelar edicion'}
+                    label={editingId === null ? t('common.clear') : t('common.cancelEditing')}
                   />
                 </div>
               </form>
@@ -227,7 +228,7 @@ export function FamilyExpensesSection({
           ) : null}
 
         {filterDraft ? (
-            <FormModal title="Filtros de gastos familiares" onClose={() => setFilterDraft(null)} error={error}>
+            <FormModal title={t('common.familyExpenseFilters')} onClose={() => setFilterDraft(null)} error={error}>
               <form className="form-grid" onSubmit={(event) => {
                 event.preventDefault()
                 const nextFilters = canAddMonth ? { ...filterDraft, months: [...filterDraft.months, monthToAdd] } : filterDraft
@@ -236,22 +237,22 @@ export function FamilyExpensesSection({
                 })
               }}>
                 <fieldset className="filter-options">
-                  <legend className="form-grid__field">Meses</legend>
+                  <legend className="form-grid__field">{t('common.months')}</legend>
                   <div className="filter-actions">
                     <input
                       className="form-grid__input filter-options__month"
                       type="month"
                       max="9999-12"
-                      aria-label="Mes para añadir"
+                      aria-label={t('common.monthToAdd')}
                       value={monthToAdd}
                       onChange={(event) => setMonthToAdd(event.target.value)}
                     />
-                    <ActionButton icon="plus" label="Añadir mes" disabled={!canAddMonth} onClick={() => {
+                    <ActionButton icon="plus" label={t('common.addMonth')} disabled={!canAddMonth} onClick={() => {
                       setFilterDraft({ ...filterDraft, months: [...filterDraft.months, monthToAdd] })
                       setMonthToAdd('')
                     }} />
                   </div>
-                  {filterDraft.months.length === 0 ? <p className="filter-options__empty">Mes actual</p> : null}
+                  {filterDraft.months.length === 0 ? <p className="filter-options__empty">{t('common.currentMonth')}</p> : null}
                   <FilterChips chips={filterDraft.months.map((month) => ({
                     key: month,
                     label: formatMonth(month),
@@ -260,13 +261,13 @@ export function FamilyExpensesSection({
                 </fieldset>
 
                 <FilterOptions
-                  label="Categorías"
+                  label={t('navigation.categories')}
                   options={expenseCategories.map(({ id, name }) => ({ value: id, label: name }))}
                   selected={filterDraft.categoryIds ?? []}
                   onChange={(categoryIds) => setFilterDraft({ ...filterDraft, categoryIds })}
                 />
 
-                <label className="form-grid__field" htmlFor="familyExpenseSearch">Búsqueda</label>
+                <label className="form-grid__field" htmlFor="familyExpenseSearch">{t('common.search')}</label>
                 <input
                   id="familyExpenseSearch"
                   className="form-grid__input"
@@ -274,12 +275,12 @@ export function FamilyExpensesSection({
                   maxLength={100}
                   value={filterDraft.search ?? ''}
                   onChange={(event) => setFilterDraft({ ...filterDraft, search: event.target.value })}
-                  placeholder="Descripción o notas"
+                  placeholder={t('common.descriptionOrNotes')}
                 />
 
                 <div className="form-grid__actions">
-                  <ActionButton className="button button--primary" type="submit" disabled={!hasConfig || isLoading} icon="filter" label="Aplicar filtros" />
-                  <ActionButton iconOnly type="button" onClick={clearFilters} disabled={!hasConfig} icon="reset" label="Limpiar filtros" />
+                  <ActionButton className="button button--primary" type="submit" disabled={!hasConfig || isLoading} icon="filter" label={t('common.applyFilters')} />
+                  <ActionButton iconOnly type="button" onClick={clearFilters} disabled={!hasConfig} icon="reset" label={t('common.clearFilters')} />
                 </div>
               </form>
             </FormModal>
@@ -293,33 +294,33 @@ export function FamilyExpensesSection({
         <table className="table">
           <thead>
             <tr>
-              <th>Fecha</th>
-              <th>Descripcion</th>
-              <th>Categoria</th>
-              <th>Monto</th>
-              <th>Notas</th>
-              <th>Acciones</th>
+              <th>{t('common.date')}</th>
+              <th>{t('common.description')}</th>
+              <th>{t('common.category')}</th>
+              <th>{t('field.amount')}</th>
+              <th>{t('field.notes')}</th>
+              <th>{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody>
-            {isLoading ? <tr><td colSpan={6}>Cargando gastos familiares...</td></tr> : null}
-            {!isLoading && expenses.length === 0 ? <tr><td colSpan={6}>No hay gastos familiares con estos filtros.</td></tr> : null}
+            {isLoading ? <tr><td colSpan={6}>{t('common.loadingFamilyExpenses')}</td></tr> : null}
+            {!isLoading && expenses.length === 0 ? <tr><td colSpan={6}>{t('familyExpenses.noFamilyExpensesMatchTheseFilters')}</td></tr> : null}
             {!isLoading ? expenses.map((expense) => (
               <tr key={expense.id}>
                 <td>{formatIsoDate(expense.expenseDate)}</td>
                 <td>{expense.description}</td>
-                <td>{expense.categoryName ?? 'Sin categoria'}{expense.subcategoryName ? ` / ${expense.subcategoryName}` : ''}</td>
+                <td>{expense.categoryName ?? t('common.noCategory')}{expense.subcategoryName ? ` / ${expense.subcategoryName}` : ''}</td>
                 <td>{formatCurrency(expense.amount)}</td>
                 <td>{expense.notes ?? '-'}</td>
                 <td>
                   <div className="table__actions">
                     <ActionButton iconOnly className="button button--secondary button--small" type="button" onClick={() => onEdit(expense)}
                       icon="edit"
-                      label="Editar"
+                      label={t('common.edit')}
                     />
                     <ActionButton iconOnly className="button button--danger button--small" type="button" onClick={() => onDelete(expense.id)}
                       icon="trash"
-                      label="Eliminar"
+                      label={t('common.delete')}
                     />
                   </div>
                 </td>

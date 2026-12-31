@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { ENDPOINTS } from './endpoints'
 import type { ApiResponse } from '../types/config'
 import type { SidebarGroupPreferenceInput, SidebarPreferences } from '../types/navigation'
@@ -83,7 +84,7 @@ async function request<T>(
     })
     return {
       success: false,
-      error: 'No se pudo completar la operacion en la base de datos local.',
+      error: t('validation.theLocalDatabaseOperationCouldNotBeCompleted'),
     }
   }
 }

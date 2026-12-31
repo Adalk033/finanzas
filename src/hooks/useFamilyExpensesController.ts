@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useMemo, useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import {
@@ -34,7 +35,7 @@ export function useFamilyExpensesController(categories: Category[]) {
     if (!result) return false
     setIsFamilyExpensesLoading(false)
     if (!result.success) {
-      setFamilyExpenseError(result.error ?? 'No se pudieron cargar los gastos familiares.')
+      setFamilyExpenseError(result.error ?? t('feedback.familyExpensesCouldNotBeLoaded'))
       return false
     }
     setFamilyExpenses(result.data ?? [])
@@ -72,24 +73,24 @@ export function useFamilyExpensesController(categories: Category[]) {
       notes: familyExpenseForm.notes.trim(),
     }
     if (payload.amount <= 0) {
-      setFamilyExpenseError('Ingresa un monto mayor a cero.')
+      setFamilyExpenseError(t('feedback.enterAnAmountGreaterThanZero'))
       return
     }
     if (!payload.description) {
-      setFamilyExpenseError('Agrega una descripcion para el gasto.')
+      setFamilyExpenseError(t('feedback.addADescriptionForTheExpense'))
       return
     }
     const result = editingFamilyExpenseId === null
       ? await apiClient.createFamilyExpense(payload)
       : await apiClient.updateFamilyExpense(editingFamilyExpenseId, payload)
     if (!result.success) {
-      setFamilyExpenseError(result.error ?? 'No se pudo guardar el gasto familiar.')
+      setFamilyExpenseError(result.error ?? t('feedback.theFamilyExpenseCouldNotBeSaved'))
       return
     }
     const month = payload.expenseDate.slice(0, 7)
     setFamilyExpenseMessage(editingFamilyExpenseId === null
-      ? 'Gasto familiar registrado correctamente.'
-      : 'Gasto familiar actualizado correctamente.')
+      ? t('feedback.familyExpenseRecordedSuccessfully')
+      : t('feedback.familyExpenseUpdatedSuccessfully'))
     resetFamilyExpenseForm()
     const filters = getRequestedFilters()
     await applyFamilyExpenseFilters(filters.months.includes(month) ? filters : { ...filters, months: [month] })
@@ -100,10 +101,10 @@ export function useFamilyExpensesController(categories: Category[]) {
     setFamilyExpenseMessage('')
     const result = await apiClient.deleteFamilyExpense(id)
     if (!result.success) {
-      setFamilyExpenseError(result.error ?? 'No se pudo eliminar el gasto familiar.')
+      setFamilyExpenseError(result.error ?? t('feedback.theFamilyExpenseCouldNotBeDeleted'))
       return
     }
-    setFamilyExpenseMessage('Gasto familiar eliminado correctamente.')
+    setFamilyExpenseMessage(t('feedback.familyExpenseDeletedSuccessfully'))
     await loadFamilyExpenses()
   }
 
