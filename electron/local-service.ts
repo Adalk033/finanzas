@@ -4,7 +4,7 @@ import type { ApiResponse } from '../src/types/config.js'
 import { SIDEBAR_GROUP_IDS, type SidebarPreferences } from '../src/types/navigation.js'
 import { reminderText, simulationMessagesForDisplay } from './generated-messages.js'
 import { getDatabase } from './local-db.js'
-import { applyInstrumentImpact, getInstrument } from './services/balances.js'
+import { getInstrument } from './services/balances.js'
 import { deleteBank, listBanks, saveBank } from './services/banks.js'
 import {
   deleteCategory,
@@ -29,6 +29,15 @@ import {
 import { addDays, addMonths, nextMonthlyDateOnOrAfter, todayIso } from './services/dates.js'
 import { NotFoundError, ValidationError, safeError } from './services/errors.js'
 import {
+  deleteFixedExpense,
+  deleteFixedExpensePayment,
+  listAllFixedExpensePayments,
+  listFixedExpensePayments,
+  listFixedExpenses,
+  saveFixedExpense,
+  saveFixedExpensePayment,
+} from './services/fixed-expenses.js'
+import {
   deleteInstrument,
   listInstruments,
   mapInstrument,
@@ -45,15 +54,27 @@ import {
   undoLoanInstallment,
 } from './services/loans.js'
 import { calculateMsiMonthlyAmountCents } from './services/msi.js'
+import {
+  deleteRecurringIncome,
+  listRecurringIncomes,
+  nextRecurringIncomeDate,
+  processDueRecurringIncomes,
+  saveRecurringIncome,
+} from './services/recurring-incomes.js'
 import { deleteSavingsGoal, listSavingsGoals, saveSavingsGoal } from './services/savings-goals.js'
 import {
   deleteStatement,
   ensureAutomaticStatements,
   listStatementMovements,
   listStatements,
-  refreshInstrumentStatements,
   saveStatement,
 } from './services/statements.js'
+import {
+  deleteSubscription,
+  listSubscriptions,
+  processDueSubscriptions,
+  saveSubscription,
+} from './services/subscriptions.js'
 import { deleteTransaction, listTransactions, saveTransaction } from './services/transactions.js'
 import { deleteTransfer, listTransfers, saveTransfer } from './services/transfers.js'
 import {
@@ -84,10 +105,8 @@ export type LocalRequestPayload = {
   body?: string
 }
 
-const BILLING_CYCLES = new Set(['monthly', 'yearly', 'weekly'])
 const SIMULATION_TYPES = new Set(['direct_purchase', 'msi', 'loan'])
 const REMINDER_TYPES = new Set(['payment', 'cutoff', 'subscription', 'loan', 'custom'])
-const RECURRING_INCOME_FREQUENCIES = new Set(['weekly', 'biweekly', 'monthly', 'yearly'])
 const LEGACY_MSI_MONTHS = [3, 6, 9, 12, 18, 24]
 const DASHBOARD_EXPENSE_PERIODS = new Set(['current_month', 'previous_month', 'last_3_months', 'last_year'])
 const DASHBOARD_EXPENSE_PERIOD_DEFAULT = 'current_month'
@@ -113,66 +132,6 @@ function mapFamilyExpense(row: DbRow): Record<string, unknown> {
   }
 }
 
-function mapSubscription(row: DbRow): Record<string, unknown> {
-  return {
-    id: toNumber(row.id),
-    name: row.name,
-    instrumentId: toNumber(row.instrument_id),
-    instrumentName: row.instrument_name ?? null,
-    categoryId: toNullableNumber(row.category_id),
-    categoryName: row.category_name ?? null,
-    subcategoryId: toNullableNumber(row.subcategory_id),
-    subcategoryName: row.subcategory_name ?? null,
-    currencyId: toNumber(row.currency_id),
-    amount: fromCents(row.amount_cents),
-    billingCycle: row.billing_cycle,
-    billingDay: toNullableNumber(row.billing_day),
-    nextBilling: row.next_billing ?? null,
-    isActive: toBoolean(row.is_active),
-    notes: row.notes ?? null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }
-}
-
-function mapFixedExpense(row: DbRow): Record<string, unknown> {
-  return {
-    id: toNumber(row.id),
-    name: row.name,
-    instrumentId: toNullableNumber(row.instrument_id),
-    instrumentName: row.instrument_name ?? null,
-    categoryId: toNullableNumber(row.category_id),
-    categoryName: row.category_name ?? null,
-    subcategoryId: toNullableNumber(row.subcategory_id),
-    subcategoryName: row.subcategory_name ?? null,
-    currencyId: toNumber(row.currency_id),
-    estimatedAmount: fromCents(row.estimated_amount_cents),
-    isVariable: toBoolean(row.is_variable),
-    paymentDay: toNullableNumber(row.payment_day),
-    isActive: toBoolean(row.is_active),
-    notes: row.notes ?? null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }
-}
-
-function mapFixedExpensePayment(row: DbRow): Record<string, unknown> {
-  return {
-    id: toNumber(row.id),
-    fixedExpenseId: toNumber(row.fixed_expense_id),
-    fixedExpenseName: row.fixed_expense_name ?? null,
-    amount: fromCents(row.amount_cents),
-    periodMonth: toNumber(row.period_month),
-    periodYear: toNumber(row.period_year),
-    paymentDate: row.payment_date ?? null,
-    isPaid: toBoolean(row.is_paid),
-    notes: row.notes ?? null,
-    transactionId: toNullableNumber(row.transaction_id),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }
-}
-
 function mapReminder(row: DbRow): Record<string, unknown> {
   const isAutomatic = toBoolean(row.is_automatic)
   return {
@@ -188,51 +147,6 @@ function mapReminder(row: DbRow): Record<string, unknown> {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
-}
-
-function mapRecurringIncome(row: DbRow): Record<string, unknown> {
-  return {
-    id: toNumber(row.id),
-    name: row.name,
-    instrumentId: toNumber(row.instrument_id),
-    instrumentName: row.instrument_name ?? null,
-    categoryId: toNullableNumber(row.category_id),
-    categoryName: row.category_name ?? null,
-    subcategoryId: toNullableNumber(row.subcategory_id),
-    subcategoryName: row.subcategory_name ?? null,
-    currencyId: toNumber(row.currency_id),
-    amount: fromCents(row.amount_cents),
-    frequency: row.frequency,
-    paymentDay: toNullableNumber(row.payment_day),
-    secondPaymentDay: toNullableNumber(row.second_payment_day),
-    nextPayment: row.next_payment,
-    isActive: toBoolean(row.is_active),
-    notes: row.notes ?? null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }
-}
-
-function subscriptionSelect(where = ''): string {
-  return `
-    SELECT s.*, i.name AS instrument_name, c.name AS category_name, sc.name AS subcategory_name
-    FROM subscriptions s
-    JOIN financial_instruments i ON i.id = s.instrument_id
-    LEFT JOIN categories c ON c.id = s.category_id
-    LEFT JOIN subcategories sc ON sc.id = s.subcategory_id
-    ${where}
-  `
-}
-
-function fixedExpenseSelect(where = ''): string {
-  return `
-    SELECT f.*, i.name AS instrument_name, c.name AS category_name, s.name AS subcategory_name
-    FROM fixed_expenses f
-    LEFT JOIN financial_instruments i ON i.id = f.instrument_id
-    LEFT JOIN categories c ON c.id = f.category_id
-    LEFT JOIN subcategories s ON s.id = f.subcategory_id
-    ${where}
-  `
 }
 
 function duplicateTransactionToFamily(db: Database.Database, id: number): Record<string, unknown> {
@@ -398,544 +312,6 @@ function getFamilyDashboard(db: Database.Database, month: string): Record<string
     expensesByCategory: categories.map((row) => ({ category: row.category ?? t('common.noCategory'), total: toNumber(row.total) / 100 })),
     monthlyTrend,
   }
-}
-
-function validateSubscription(db: Database.Database, body: Input): {
-  name: string
-  instrumentId: number
-  categoryId: number | null
-  subcategoryId: number | null
-  currencyId: number
-  amountCents: number
-  billingCycle: string
-  billingDay: number | null
-  nextBilling: string | null
-  isActive: boolean
-  notes: string | null
-} {
-  const instrumentId = requiredInteger(body, 'instrumentId')
-  const instrument = getInstrument(db, instrumentId)
-  const categoryId = optionalInteger(body, 'categoryId')
-  const subcategoryId = optionalInteger(body, 'subcategoryId')
-  validateCategoryLinks(db, categoryId, subcategoryId)
-  if (categoryId !== null) {
-    const category = requireEntity(db, 'categories', categoryId)
-    if (category.type !== 'expense' && category.type !== 'both') {
-      throw new ValidationError(t('validation.aSubscriptionRequiresAnExpenseCategory'))
-    }
-  }
-  const currencyId = requiredInteger(body, 'currencyId')
-  if (currencyId !== toNumber(instrument.currency_id)) {
-    throw new ValidationError(t('validation.theCurrencyMustMatchTheInstrumentCurrency'))
-  }
-  return {
-    name: requiredString(body, 'name', 150),
-    instrumentId,
-    categoryId,
-    subcategoryId,
-    currencyId,
-    amountCents: moneyToCents(body.amount, 'amount'),
-    billingCycle: requiredEnum(body, 'billingCycle', BILLING_CYCLES),
-    billingDay: optionalInteger(body, 'billingDay', 1, 31),
-    nextBilling: optionalDate(body, 'nextBilling'),
-    isActive: requiredBoolean(body, 'isActive', true),
-    notes: optionalString(body, 'notes', 2000),
-  }
-}
-
-function listSubscriptions(db: Database.Database): Record<string, unknown>[] {
-  return (db.prepare(`${subscriptionSelect()} ORDER BY s.is_active DESC, s.next_billing, s.name`).all() as DbRow[])
-    .map(mapSubscription)
-}
-
-function saveSubscription(db: Database.Database, body: Input, id?: number): Record<string, unknown> {
-  const input = validateSubscription(db, body)
-  if (id) {
-    requireEntity(db, 'subscriptions', id)
-    db.prepare(`
-      UPDATE subscriptions
-      SET name = ?, instrument_id = ?, category_id = ?, subcategory_id = ?, currency_id = ?,
-          amount_cents = ?, billing_cycle = ?, billing_day = ?, next_billing = ?,
-          is_active = ?, notes = ?, updated_at = datetime('now')
-      WHERE id = ?
-    `).run(
-      input.name, input.instrumentId, input.categoryId, input.subcategoryId, input.currencyId,
-      input.amountCents, input.billingCycle, input.billingDay, input.nextBilling,
-      Number(input.isActive), input.notes, id,
-    )
-  } else {
-    const result = db.prepare(`
-      INSERT INTO subscriptions (
-        name, instrument_id, category_id, subcategory_id, currency_id, amount_cents,
-        billing_cycle, billing_day, next_billing, is_active, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      input.name, input.instrumentId, input.categoryId, input.subcategoryId, input.currencyId,
-      input.amountCents, input.billingCycle, input.billingDay, input.nextBilling,
-      Number(input.isActive), input.notes,
-    )
-    id = Number(result.lastInsertRowid)
-  }
-  return mapSubscription(asRow(db.prepare(subscriptionSelect('WHERE s.id = ?')).get(id)))
-}
-
-function deleteSubscription(db: Database.Database, id: number): { id: number } {
-  requireEntity(db, 'subscriptions', id)
-  db.prepare('UPDATE subscriptions SET is_active = 0, updated_at = datetime(\'now\') WHERE id = ?').run(id)
-  return { id }
-}
-
-function nextSubscriptionDate(current: string, cycle: string, billingDay: number | null): string {
-  if (cycle === 'weekly') {
-    return addDays(current, 7)
-  }
-  if (cycle === 'yearly') {
-    return addMonths(current, 12, billingDay)
-  }
-  return addMonths(current, 1, billingDay)
-}
-
-function processDueSubscriptions(db: Database.Database): void {
-  const due = db.prepare(`
-    SELECT s.* FROM subscriptions s
-    JOIN financial_instruments i ON i.id = s.instrument_id AND i.is_active = 1
-    WHERE s.is_active = 1 AND s.next_billing IS NOT NULL AND s.next_billing <= ?
-    ORDER BY s.next_billing
-    LIMIT 100
-  `).all(todayIso()) as DbRow[]
-  if (due.length === 0) {
-    return
-  }
-  const operation = db.transaction(() => {
-    for (const subscription of due) {
-      let chargeDate = String(subscription.next_billing)
-      let processed = 0
-      while (chargeDate <= todayIso() && processed < 24) {
-        const note = `LOCAL_SUBSCRIPTION:${subscription.id}:${chargeDate}`
-        const exists = db.prepare('SELECT id FROM transactions WHERE notes = ?').get(note)
-        if (!exists) {
-          const result = db.prepare(`
-            INSERT INTO transactions (
-              instrument_id, category_id, subcategory_id, currency_id, type,
-              amount_cents, description, transaction_date, notes,
-              affects_balance, source_type, source_id
-            ) VALUES (?, ?, ?, ?, 'expense', ?, ?, ?, ?, 1, 'subscription', ?)
-          `).run(
-            subscription.instrument_id, subscription.category_id, subscription.subcategory_id,
-            subscription.currency_id, subscription.amount_cents,
-            `Cargo automatico: ${subscription.name}`, chargeDate, note, subscription.id,
-          )
-          if (result.changes > 0) {
-            const instrumentId = toNumber(subscription.instrument_id)
-            applyInstrumentImpact(
-              db,
-              getInstrument(db, instrumentId),
-              'expense',
-              toNumber(subscription.amount_cents),
-              1,
-            )
-            refreshInstrumentStatements(db, instrumentId)
-          }
-        }
-        chargeDate = nextSubscriptionDate(
-          chargeDate,
-          String(subscription.billing_cycle),
-          toNullableNumber(subscription.billing_day),
-        )
-        processed += 1
-      }
-      db.prepare(`
-        UPDATE subscriptions SET next_billing = ?, updated_at = datetime('now') WHERE id = ?
-      `).run(chargeDate, subscription.id)
-      db.prepare(`
-        UPDATE reminders
-        SET is_dismissed = 1, updated_at = datetime('now')
-        WHERE reference_type = 'subscription' AND reference_id = ? AND reminder_date < ?
-      `).run(subscription.id, chargeDate)
-    }
-  })
-  operation()
-}
-
-function recurringIncomeSelect(where = ''): string {
-  return `
-    SELECT r.*, i.name AS instrument_name, c.name AS category_name,
-           s.name AS subcategory_name
-    FROM recurring_incomes r
-    JOIN financial_instruments i ON i.id = r.instrument_id
-    LEFT JOIN categories c ON c.id = r.category_id
-    LEFT JOIN subcategories s ON s.id = r.subcategory_id
-    ${where}
-  `
-}
-
-function nextRecurringIncomeDate(
-  current: string,
-  frequency: string,
-  paymentDay: number | null,
-  secondPaymentDay: number | null,
-): string {
-  if (frequency === 'weekly') return addDays(current, 7)
-  if (frequency === 'biweekly') {
-    if (paymentDay === null || secondPaymentDay === null) return addDays(current, 14)
-    const monthStart = `${current.slice(0, 7)}-01`
-    const firstPayment = addMonths(monthStart, 0, paymentDay)
-    const secondPayment = addMonths(monthStart, 0, secondPaymentDay)
-    if (current < firstPayment) return firstPayment
-    if (current < secondPayment) return secondPayment
-    return addMonths(monthStart, 1, paymentDay)
-  }
-  if (frequency === 'yearly') return addMonths(current, 12, paymentDay)
-  return addMonths(current, 1, paymentDay)
-}
-
-function listRecurringIncomes(db: Database.Database): Record<string, unknown>[] {
-  return (db.prepare(`
-    ${recurringIncomeSelect()}
-    ORDER BY r.is_active DESC, r.next_payment, r.name
-  `).all() as DbRow[]).map(mapRecurringIncome)
-}
-
-function saveRecurringIncome(
-  db: Database.Database,
-  body: Input,
-  id?: number,
-): Record<string, unknown> {
-  const instrumentId = requiredInteger(body, 'instrumentId')
-  const instrument = getInstrument(db, instrumentId)
-  if (instrument.type === 'credit_card') {
-    throw new ValidationError(t('validation.recurringIncomeRequiresAnAccountOrDebitCard'))
-  }
-  const categoryId = optionalInteger(body, 'categoryId')
-  const subcategoryId = optionalInteger(body, 'subcategoryId')
-  validateCategoryLinks(db, categoryId, subcategoryId)
-  if (categoryId !== null) {
-    const category = requireEntity(db, 'categories', categoryId)
-    if (category.type !== 'income' && category.type !== 'both') {
-      throw new ValidationError(t('validation.recurringIncomeRequiresAnIncomeCategory'))
-    }
-  }
-  const currencyId = requiredInteger(body, 'currencyId')
-  if (currencyId !== toNumber(instrument.currency_id)) {
-    throw new ValidationError(t('validation.theCurrencyMustMatchTheInstrumentCurrency'))
-  }
-  const frequency = requiredEnum(body, 'frequency', RECURRING_INCOME_FREQUENCIES)
-  const paymentDay = optionalInteger(body, 'paymentDay', 1, 31)
-  const secondPaymentDay = frequency === 'biweekly'
-    ? optionalInteger(body, 'secondPaymentDay', 1, 31)
-    : null
-  if (frequency === 'biweekly' && (paymentDay === null) !== (secondPaymentDay === null)) {
-    throw new ValidationError(t('validation.twiceMonthlyIncomeWithFixedDatesRequiresBoth'))
-  }
-  if (paymentDay !== null && secondPaymentDay !== null && paymentDay >= secondPaymentDay) {
-    throw new ValidationError(t('validation.theSecondTwiceMonthlyPaymentDayMustBe'))
-  }
-  if (id === undefined && frequency === 'biweekly' && paymentDay === null && secondPaymentDay === null) {
-    throw new ValidationError(t('validation.setBothPaymentDaysForNewTwiceMonthly'))
-  }
-  const values = {
-    name: requiredString(body, 'name', 150),
-    instrumentId,
-    categoryId,
-    subcategoryId,
-    currencyId,
-    amountCents: moneyToCents(body.amount, 'amount'),
-    frequency,
-    paymentDay,
-    secondPaymentDay,
-    nextPayment: requiredDate(body, 'nextPayment'),
-    isActive: requiredBoolean(body, 'isActive', true),
-    notes: optionalString(body, 'notes', 2000),
-  }
-  if (id) {
-    requireEntity(db, 'recurring_incomes', id)
-    db.prepare(`
-      UPDATE recurring_incomes
-      SET name = ?, instrument_id = ?, category_id = ?, subcategory_id = ?,
-          currency_id = ?, amount_cents = ?, frequency = ?, payment_day = ?, second_payment_day = ?,
-          next_payment = ?, is_active = ?, notes = ?, updated_at = datetime('now')
-      WHERE id = ?
-    `).run(
-      values.name, values.instrumentId, values.categoryId, values.subcategoryId,
-      values.currencyId, values.amountCents, values.frequency, values.paymentDay, values.secondPaymentDay,
-      values.nextPayment, Number(values.isActive), values.notes, id,
-    )
-  } else {
-    const result = db.prepare(`
-      INSERT INTO recurring_incomes (
-        name, instrument_id, category_id, subcategory_id, currency_id,
-        amount_cents, frequency, payment_day, second_payment_day, next_payment, is_active, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      values.name, values.instrumentId, values.categoryId, values.subcategoryId,
-      values.currencyId, values.amountCents, values.frequency, values.paymentDay, values.secondPaymentDay,
-      values.nextPayment, Number(values.isActive), values.notes,
-    )
-    id = Number(result.lastInsertRowid)
-  }
-  return mapRecurringIncome(asRow(
-    db.prepare(recurringIncomeSelect('WHERE r.id = ?')).get(id),
-  ))
-}
-
-function deleteRecurringIncome(db: Database.Database, id: number): { id: number } {
-  requireEntity(db, 'recurring_incomes', id)
-  db.prepare(`
-    UPDATE recurring_incomes
-    SET is_active = 0, updated_at = datetime('now')
-    WHERE id = ?
-  `).run(id)
-  return { id }
-}
-
-function processDueRecurringIncomes(db: Database.Database): void {
-  const due = db.prepare(`
-    SELECT r.* FROM recurring_incomes r
-    JOIN financial_instruments i ON i.id = r.instrument_id AND i.is_active = 1
-    WHERE r.is_active = 1 AND r.next_payment <= ?
-    ORDER BY r.next_payment
-    LIMIT 100
-  `).all(todayIso()) as DbRow[]
-  if (due.length === 0) return
-  const operation = db.transaction(() => {
-    for (const income of due) {
-      let paymentDate = String(income.next_payment)
-      let processed = 0
-      while (paymentDate <= todayIso() && processed < 24) {
-        const note = `LOCAL_RECURRING_INCOME:${income.id}:${paymentDate}`
-        const exists = db.prepare('SELECT id FROM transactions WHERE notes = ?').get(note)
-        if (!exists) {
-          const result = db.prepare(`
-            INSERT INTO transactions (
-              instrument_id, category_id, subcategory_id, currency_id, type,
-              amount_cents, description, transaction_date, notes, affects_balance,
-              source_type, source_id
-            ) VALUES (?, ?, ?, ?, 'income', ?, ?, ?, ?, 1, 'recurring_income', ?)
-          `).run(
-            income.instrument_id, income.category_id, income.subcategory_id,
-            income.currency_id, income.amount_cents,
-            `Ingreso automatico: ${String(income.name)}`, paymentDate, note, income.id,
-          )
-          if (result.changes > 0) {
-            applyInstrumentImpact(
-              db,
-              getInstrument(db, toNumber(income.instrument_id)),
-              'income',
-              toNumber(income.amount_cents),
-              1,
-            )
-          }
-        }
-        paymentDate = nextRecurringIncomeDate(
-          paymentDate,
-          String(income.frequency),
-          toNullableNumber(income.payment_day),
-          toNullableNumber(income.second_payment_day),
-        )
-        processed += 1
-      }
-      db.prepare(`
-        UPDATE recurring_incomes
-        SET next_payment = ?, updated_at = datetime('now')
-        WHERE id = ?
-      `).run(paymentDate, income.id)
-    }
-  })
-  operation()
-}
-
-function validateFixedExpense(db: Database.Database, body: Input): {
-  name: string
-  instrumentId: number | null
-  categoryId: number | null
-  subcategoryId: number | null
-  currencyId: number
-  estimatedAmountCents: number
-  isVariable: boolean
-  paymentDay: number | null
-  isActive: boolean
-  notes: string | null
-} {
-  const instrumentId = optionalInteger(body, 'instrumentId')
-  const instrument = instrumentId === null ? null : getInstrument(db, instrumentId)
-  const categoryId = optionalInteger(body, 'categoryId')
-  const subcategoryId = optionalInteger(body, 'subcategoryId')
-  validateCategoryLinks(db, categoryId, subcategoryId)
-  if (categoryId !== null) {
-    const category = requireEntity(db, 'categories', categoryId)
-    if (category.type !== 'expense' && category.type !== 'both') {
-      throw new ValidationError(t('validation.aFixedExpenseRequiresAnExpenseCategory'))
-    }
-  }
-  const currencyId = requiredInteger(body, 'currencyId')
-  if (instrument && currencyId !== toNumber(instrument.currency_id)) {
-    throw new ValidationError(t('validation.theCurrencyMustMatchTheInstrumentCurrency'))
-  }
-  return {
-    name: requiredString(body, 'name', 150),
-    instrumentId,
-    categoryId,
-    subcategoryId,
-    currencyId,
-    estimatedAmountCents: moneyToCents(body.estimatedAmount, 'estimatedAmount'),
-    isVariable: requiredBoolean(body, 'isVariable', false),
-    paymentDay: optionalInteger(body, 'paymentDay', 1, 31),
-    isActive: requiredBoolean(body, 'isActive', true),
-    notes: optionalString(body, 'notes', 2000),
-  }
-}
-
-function listFixedExpenses(db: Database.Database): Record<string, unknown>[] {
-  return (db.prepare(`${fixedExpenseSelect()} ORDER BY f.is_active DESC, f.payment_day, f.name`).all() as DbRow[])
-    .map(mapFixedExpense)
-}
-
-function saveFixedExpense(db: Database.Database, body: Input, id?: number): Record<string, unknown> {
-  const input = validateFixedExpense(db, body)
-  if (id) {
-    requireEntity(db, 'fixed_expenses', id)
-    db.prepare(`
-      UPDATE fixed_expenses
-      SET name = ?, instrument_id = ?, category_id = ?, subcategory_id = ?, currency_id = ?,
-          estimated_amount_cents = ?, is_variable = ?, payment_day = ?, is_active = ?,
-          notes = ?, updated_at = datetime('now')
-      WHERE id = ?
-    `).run(
-      input.name, input.instrumentId, input.categoryId, input.subcategoryId, input.currencyId,
-      input.estimatedAmountCents, Number(input.isVariable), input.paymentDay,
-      Number(input.isActive), input.notes, id,
-    )
-  } else {
-    const result = db.prepare(`
-      INSERT INTO fixed_expenses (
-        name, instrument_id, category_id, subcategory_id, currency_id,
-        estimated_amount_cents, is_variable, payment_day, is_active, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      input.name, input.instrumentId, input.categoryId, input.subcategoryId, input.currencyId,
-      input.estimatedAmountCents, Number(input.isVariable), input.paymentDay,
-      Number(input.isActive), input.notes,
-    )
-    id = Number(result.lastInsertRowid)
-  }
-  return mapFixedExpense(asRow(db.prepare(fixedExpenseSelect('WHERE f.id = ?')).get(id)))
-}
-
-function deleteFixedExpense(db: Database.Database, id: number): { id: number } {
-  requireEntity(db, 'fixed_expenses', id)
-  db.prepare('UPDATE fixed_expenses SET is_active = 0, updated_at = datetime(\'now\') WHERE id = ?').run(id)
-  return { id }
-}
-
-function listFixedExpensePayments(db: Database.Database, fixedExpenseId: number): Record<string, unknown>[] {
-  requireEntity(db, 'fixed_expenses', fixedExpenseId)
-  return (db.prepare(`
-    SELECT p.*, f.name AS fixed_expense_name
-    FROM fixed_expense_payments p
-    JOIN fixed_expenses f ON f.id = p.fixed_expense_id
-    WHERE p.fixed_expense_id = ?
-    ORDER BY p.period_year DESC, p.period_month DESC, p.id DESC
-  `).all(fixedExpenseId) as DbRow[]).map(mapFixedExpensePayment)
-}
-
-function listAllFixedExpensePayments(db: Database.Database): Record<string, unknown>[] {
-  return (db.prepare(`
-    SELECT p.*, f.name AS fixed_expense_name
-    FROM fixed_expense_payments p
-    JOIN fixed_expenses f ON f.id = p.fixed_expense_id
-    ORDER BY p.period_year DESC, p.period_month DESC, p.id DESC
-  `).all() as DbRow[]).map(mapFixedExpensePayment)
-}
-
-function saveFixedExpensePayment(
-  db: Database.Database,
-  fixedExpenseId: number,
-  body: Input,
-  paymentId?: number,
-): Record<string, unknown> {
-  const fixedExpense = requireEntity(db, 'fixed_expenses', fixedExpenseId)
-  const amountCents = moneyToCents(body.amount, 'amount')
-  const periodMonth = requiredInteger(body, 'periodMonth', 1, 12)
-  const periodYear = requiredInteger(body, 'periodYear', 2000, 2200)
-  const paymentDate = optionalDate(body, 'paymentDate')
-  const isPaid = requiredBoolean(body, 'isPaid', false)
-  const notes = optionalString(body, 'notes', 2000)
-  const operation = db.transaction(() => {
-    if (paymentId) {
-      const payment = requireEntity(db, 'fixed_expense_payments', paymentId)
-      if (toNumber(payment.fixed_expense_id) !== fixedExpenseId) {
-        throw new ValidationError(t('validation.thePaymentDoesNotBelongToThisFixed'))
-      }
-      const transactionId = toNullableNumber(payment.transaction_id)
-      if (transactionId !== null) {
-        db.prepare(`
-          UPDATE fixed_expense_payments SET transaction_id = NULL WHERE id = ?
-        `).run(paymentId)
-        deleteTransaction(db, transactionId)
-      }
-      db.prepare(`
-        UPDATE fixed_expense_payments
-        SET amount_cents = ?, period_month = ?, period_year = ?, payment_date = ?,
-            is_paid = ?, notes = ?, transaction_id = NULL, updated_at = datetime('now')
-        WHERE id = ?
-      `).run(amountCents, periodMonth, periodYear, paymentDate, Number(isPaid), notes, paymentId)
-    } else {
-      const result = db.prepare(`
-        INSERT INTO fixed_expense_payments (
-          fixed_expense_id, amount_cents, period_month, period_year, payment_date, is_paid, notes
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(fixedExpenseId, amountCents, periodMonth, periodYear, paymentDate, Number(isPaid), notes)
-      paymentId = Number(result.lastInsertRowid)
-    }
-    const instrumentId = toNullableNumber(fixedExpense.instrument_id)
-    if (isPaid && instrumentId !== null) {
-      const transaction = saveTransaction(db, {
-        instrumentId,
-        categoryId: toNullableNumber(fixedExpense.category_id),
-        subcategoryId: toNullableNumber(fixedExpense.subcategory_id),
-        currencyId: toNumber(fixedExpense.currency_id),
-        type: 'expense',
-        amount: amountCents / 100,
-        description: `Pago de ${String(fixedExpense.name)}`,
-        transactionDate: paymentDate ?? `${periodYear}-${String(periodMonth).padStart(2, '0')}-01`,
-        notes,
-        isMsi: false,
-        affectsBalance: true,
-        sourceType: 'fixed_expense',
-        sourceId: paymentId,
-      }, undefined, true)
-      db.prepare(`
-        UPDATE fixed_expense_payments SET transaction_id = ? WHERE id = ?
-      `).run(toNumber(transaction.id), paymentId)
-    }
-  })
-  operation()
-  return mapFixedExpensePayment(asRow(
-    db.prepare('SELECT * FROM fixed_expense_payments WHERE id = ?').get(paymentId),
-  ))
-}
-
-function deleteFixedExpensePayment(
-  db: Database.Database,
-  fixedExpenseId: number,
-  paymentId: number,
-): { id: number } {
-  const payment = requireEntity(db, 'fixed_expense_payments', paymentId)
-  if (toNumber(payment.fixed_expense_id) !== fixedExpenseId) {
-    throw new ValidationError(t('validation.thePaymentDoesNotBelongToThisFixed'))
-  }
-  const operation = db.transaction(() => {
-    const transactionId = toNullableNumber(payment.transaction_id)
-    if (transactionId !== null) {
-      db.prepare(`
-        UPDATE fixed_expense_payments SET transaction_id = NULL WHERE id = ?
-      `).run(paymentId)
-      deleteTransaction(db, transactionId)
-    }
-    db.prepare('DELETE FROM fixed_expense_payments WHERE id = ?').run(paymentId)
-  })
-  operation()
-  return { id: paymentId }
 }
 
 function budgetSpent(db: Database.Database, categoryId: number | null, month: number, year: number): number {
