@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3'
 import { t } from '../../src/i18n/catalog.js'
+import { getDashboardUpcomingCommitments } from './available-funds.js'
 import { deleteBank, listBanks, saveBank } from './banks.js'
 import { deleteBudget, listBudgets, saveBudget } from './budgets.js'
 import {
@@ -15,7 +16,6 @@ import {
   getDashboardCashFlow,
   getDashboardExpensesByCategory,
   getDashboardSummary,
-  getDashboardUpcomingCommitments,
 } from './dashboard.js'
 import { databaseInfo } from './database-info.js'
 import { todayIso } from './dates.js'

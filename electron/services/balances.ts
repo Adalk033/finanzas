@@ -13,6 +13,18 @@ export type InstrumentRow = DbRow & {
   linked_account_id: number | null
 }
 
+export function getInstrumentTotals(db: Database.Database) {
+  return db.prepare(`
+    SELECT
+      COALESCE(SUM(CASE
+        WHEN type = 'account' OR (type = 'debit_card' AND linked_account_id IS NULL)
+        THEN current_amount_cents ELSE 0 END), 0) AS available,
+      COALESCE(SUM(CASE WHEN type = 'credit_card' THEN MAX(current_balance_cents, 0) ELSE 0 END), 0) AS credit_debt,
+      COALESCE(SUM(CASE WHEN type = 'credit_card' THEN available_credit_cents ELSE 0 END), 0) AS available_credit
+    FROM financial_instruments WHERE is_active = 1
+  `).get() as { available: number; credit_debt: number; available_credit: number }
+}
+
 export function getInstrument(db: Database.Database, id: number, requireActive = true): InstrumentRow {
   const row = db.prepare(`
     SELECT * FROM financial_instruments

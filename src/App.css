@@ -1207,7 +1207,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
 
 .dashboard-commitments__summary {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
@@ -1222,6 +1222,16 @@ input[type='month']::-webkit-calendar-picker-indicator {
 .dashboard-commitments__list {
   display: grid;
   gap: var(--space-1);
+}
+
+.dashboard-commitments__toggle {
+  justify-self: start;
+  margin-top: var(--space-2);
+}
+
+.dashboard-commitments__summary .summary-card__value {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .dashboard-commitment {
@@ -2031,6 +2041,12 @@ input[type='month']::-webkit-calendar-picker-indicator {
   margin-top: 10px;
   color: var(--color-text-muted);
   font-size: 12px;
+}
+
+.summary-card__hint--shortfall,
+.dashboard-commitment__overdue {
+  color: var(--color-negative);
+  font-weight: 600;
 }
 
 .dashboard-secondary-metrics {

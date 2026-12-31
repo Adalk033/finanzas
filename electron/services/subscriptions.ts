@@ -146,7 +146,7 @@ export function deleteSubscription(db: Database.Database, id: number): { id: num
   return { id }
 }
 
-function nextSubscriptionDate(current: string, cycle: string, billingDay: number | null): string {
+export function nextSubscriptionDate(current: string, cycle: string, billingDay: number | null): string {
   if (cycle === 'weekly') {
     return addDays(current, 7)
   }

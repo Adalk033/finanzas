@@ -1,20 +1,13 @@
 import type Database from 'better-sqlite3'
 import { getLocale, t } from '../../src/i18n/catalog.js'
-import { toBoolean, toNumber } from './database-rows.js'
-import { addDays, addMonths, nextMonthlyDateOnOrAfter, todayIso } from './dates.js'
+import { getInstrumentTotals } from './balances.js'
+import { toNumber } from './database-rows.js'
+import { addDays, addMonths, todayIso } from './dates.js'
 import { ValidationError } from './errors.js'
 import { DASHBOARD_EXPENSE_PERIODS, getDashboardBalanceEvolutionPeriod } from './preferences.js'
 
 export function getDashboardSummary(db: Database.Database): Record<string, number> {
-  const instruments = db.prepare(`
-    SELECT
-      COALESCE(SUM(CASE
-        WHEN type = 'account' OR (type = 'debit_card' AND linked_account_id IS NULL)
-        THEN current_amount_cents ELSE 0 END), 0) AS available,
-      COALESCE(SUM(CASE WHEN type = 'credit_card' THEN MAX(current_balance_cents, 0) ELSE 0 END), 0) AS credit_debt,
-      COALESCE(SUM(CASE WHEN type = 'credit_card' THEN available_credit_cents ELSE 0 END), 0) AS available_credit
-    FROM financial_instruments WHERE is_active = 1
-  `).get() as { available: number; credit_debt: number; available_credit: number }
+  const instruments = getInstrumentTotals(db)
   const loans = db.prepare(`
     SELECT COALESCE(SUM(remaining_amount_cents), 0) AS total FROM loans WHERE is_active = 1
   `).get() as { total: number }
@@ -27,155 +20,6 @@ export function getDashboardSummary(db: Database.Database): Record<string, numbe
     totalLoanDebt,
     totalAvailableCredit: toNumber(instruments.available_credit) / 100,
     netBalance: totalAvailable - totalCreditDebt - totalLoanDebt,
-  }
-}
-
-export function getDashboardUpcomingCommitments(db: Database.Database): Record<string, unknown> {
-  const startDate = todayIso()
-  const endDate = addDays(startDate, 30)
-  type Commitment = {
-    id: string
-    name: string
-    date: string
-    amountCents: number
-    type: 'subscription' | 'fixed_expense' | 'loan_payment' | 'card_payment'
-    instrumentName: string | null
-    affectsAvailableBalance: boolean
-  }
-  const commitments: Commitment[] = []
-
-  const subscriptions = db.prepare(`
-    SELECT s.id, s.name, s.next_billing, s.amount_cents, i.name AS instrument_name
-    FROM subscriptions s
-    JOIN financial_instruments i ON i.id = s.instrument_id
-    WHERE s.is_active = 1 AND s.next_billing BETWEEN ? AND ?
-  `).all(startDate, endDate) as Array<{
-    id: number
-    name: string
-    next_billing: string
-    amount_cents: number
-    instrument_name: string | null
-  }>
-  for (const subscription of subscriptions) {
-    commitments.push({
-      id: `subscription-${subscription.id}`,
-      name: subscription.name,
-      date: subscription.next_billing,
-      amountCents: toNumber(subscription.amount_cents),
-      type: 'subscription',
-      instrumentName: subscription.instrument_name,
-      affectsAvailableBalance: true,
-    })
-  }
-
-  const fixedExpenses = db.prepare(`
-    SELECT f.id, f.name, f.payment_day, f.estimated_amount_cents, i.name AS instrument_name
-    FROM fixed_expenses f
-    LEFT JOIN financial_instruments i ON i.id = f.instrument_id
-    WHERE f.is_active = 1 AND f.payment_day IS NOT NULL
-  `).all() as Array<{
-    id: number
-    name: string
-    payment_day: number
-    estimated_amount_cents: number
-    instrument_name: string | null
-  }>
-  const paidFixedExpenseAmount = db.prepare(`
-    SELECT COALESCE(SUM(amount_cents), 0) AS total_cents
-    FROM fixed_expense_payments
-    WHERE fixed_expense_id = ?
-      AND period_month = ?
-      AND period_year = ?
-      AND is_paid = 1
-  `)
-  for (const expense of fixedExpenses) {
-    const paymentDate = nextMonthlyDateOnOrAfter(startDate, toNumber(expense.payment_day))
-    if (paymentDate <= endDate) {
-      const periodMonth = Number(paymentDate.slice(5, 7))
-      const periodYear = Number(paymentDate.slice(0, 4))
-      const paidAmount = paidFixedExpenseAmount.get(expense.id, periodMonth, periodYear) as { total_cents: number }
-      const paidCents = toNumber(paidAmount.total_cents)
-      const remainingCents = Math.max(toNumber(expense.estimated_amount_cents) - paidCents, 0)
-      if (remainingCents === 0) {
-        continue
-      }
-      commitments.push({
-        id: `fixed-expense-${expense.id}-${paymentDate}`,
-        name: expense.name,
-        date: paymentDate,
-        amountCents: remainingCents,
-        type: 'fixed_expense',
-        instrumentName: expense.instrument_name,
-        affectsAvailableBalance: true,
-      })
-    }
-  }
-
-  const loanPayments = db.prepare(`
-    SELECT p.id, l.name, p.payment_date, p.amount_cents, l.affects_instrument_balance,
-           i.name AS instrument_name
-    FROM loan_payments p
-    JOIN loans l ON l.id = p.loan_id
-    LEFT JOIN financial_instruments i ON i.id = l.instrument_id
-    WHERE p.is_paid = 0 AND l.is_active = 1 AND p.payment_date BETWEEN ? AND ?
-  `).all(startDate, endDate) as Array<{
-    id: number
-    name: string
-    payment_date: string
-    amount_cents: number
-    affects_instrument_balance: number
-    instrument_name: string | null
-  }>
-  for (const payment of loanPayments) {
-    commitments.push({
-      id: `loan-payment-${payment.id}`,
-      name: payment.name,
-      date: payment.payment_date,
-      amountCents: toNumber(payment.amount_cents),
-      type: 'loan_payment',
-      instrumentName: payment.instrument_name,
-      affectsAvailableBalance: toBoolean(payment.affects_instrument_balance),
-    })
-  }
-
-  const cardPayments = db.prepare(`
-    SELECT st.id, i.name, st.payment_due_date,
-           MAX(st.total_amount_cents - COALESCE(st.paid_amount_cents, 0) - st.reconciliation_applied_cents, 0) AS amount_cents
-    FROM credit_card_statements st
-    JOIN financial_instruments i ON i.id = st.instrument_id
-    WHERE st.is_paid = 0 AND st.payment_due_date BETWEEN ? AND ?
-      AND st.total_amount_cents > COALESCE(st.paid_amount_cents, 0) + st.reconciliation_applied_cents
-  `).all(startDate, endDate) as Array<{
-    id: number
-    name: string
-    payment_due_date: string
-    amount_cents: number
-  }>
-  for (const payment of cardPayments) {
-    commitments.push({
-      id: `card-payment-${payment.id}`,
-      name: t('generated.cardPayment', { name: payment.name }),
-      date: payment.payment_due_date,
-      amountCents: toNumber(payment.amount_cents),
-      type: 'card_payment',
-      instrumentName: payment.name,
-      affectsAvailableBalance: true,
-    })
-  }
-
-  commitments.sort((first, second) => first.date.localeCompare(second.date) || first.name.localeCompare(second.name))
-  const totalCents = commitments.reduce(
-    (sum, commitment) => sum + (commitment.affectsAvailableBalance ? commitment.amountCents : 0),
-    0,
-  )
-  const summary = getDashboardSummary(db)
-  return {
-    total: totalCents / 100,
-    availableAfterCommitments: summary.totalAvailable - totalCents / 100,
-    items: commitments.map(({ amountCents, ...commitment }) => ({
-      ...commitment,
-      amount: amountCents / 100,
-    })),
   }
 }
 

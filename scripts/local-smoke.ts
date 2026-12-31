@@ -9,7 +9,7 @@ import { filterNavigationGroups, getNavigationGroups } from '../src/app/navigati
 import { getLanguage, isLanguage, setLanguage, t } from '../src/i18n/catalog.js'
 import { loadLanguage, saveLanguage } from '../electron/language-preference.js'
 import { SIDEBAR_GROUP_IDS, type SidebarPreferences } from '../src/types/navigation.js'
-import type { DashboardCashFlowPoint, FinancialInstrument } from '../src/types/domain.js'
+import type { DashboardCashFlowPoint, DashboardUpcomingCommitments, FinancialInstrument } from '../src/types/domain.js'
 import {
   backupLocalDb,
   closeLocalDb,
@@ -1919,6 +1919,9 @@ try {
     legacy.close()
   }
   closeLocalDb()
+  initializeLocalDb(path.join(tempDirectory, 'available-funds.sqlite'))
+  verifyAvailableFunds()
+  closeLocalDb()
   initializeLocalDb(path.join(tempDirectory, 'integrity.sqlite'))
   verifyMovementIntegrity()
   await verifyAutomaticBackups()
@@ -1926,6 +1929,91 @@ try {
   mock.timers.reset()
   closeLocalDb()
   fs.rmSync(tempDirectory, { recursive: true, force: true })
+}
+
+function verifyAvailableFunds(): void {
+  const funds = () => request<DashboardUpcomingCommitments>('/dashboard/upcoming-commitments')
+  assert.equal(funds().spendableToday, 0)
+  assert.equal(funds().shortfall, 0)
+  const bank = request<{ id: number }>('/banks', 'POST', { name: 'Banco' })
+  const instrument = (name: string, type: string, options: Record<string, unknown>) =>
+    request<{ id: number }>('/instruments', 'POST', { name, type, bankId: bank.id, currencyId: 1, ...options }).id
+  const account = instrument('Principal', 'account', { currentAmount: 1000.10 })
+  const linked = instrument('Vinculada', 'debit_card', { linkedAccountId: account })
+  instrument('Débito', 'debit_card', { currentAmount: 50.01 })
+  instrument('Archivada', 'account', { currentAmount: 5000, isActive: false })
+  const card = instrument('Crédito', 'credit_card', { creditLimit: 5000, cutOffDay: 25, paymentDueDay: 5 })
+  const common = { currencyId: 1, instrumentId: account }
+  request('/recurring-incomes', 'POST', {
+    ...common, name: 'Ingreso futuro', amount: 9000, frequency: 'monthly', paymentDay: 25, nextPayment: '2026-07-25',
+  })
+  assert.equal(funds().liquidBalance, 1050.11)
+  assert.equal(funds().spendableToday, 1050.11)
+  const goal = { targetAmount: 500, currentAmount: 100.05 }
+  request('/savings-goals', 'POST', { ...goal, name: 'Reserva', instrumentId: linked })
+  request('/savings-goals', 'POST', { ...goal, name: 'Externa' })
+  request('/savings-goals', 'POST', { ...goal, name: 'Inactiva', instrumentId: account, isActive: false })
+  request('/subscriptions', 'POST', {
+    ...common, name: 'Semanal', billingCycle: 'weekly', amount: 10.01, nextBilling: '2026-07-20',
+  })
+  request('/subscriptions', 'POST', {
+    ...common, name: 'Fuera del periodo', billingCycle: 'monthly', amount: 999, nextBilling: '2026-08-18',
+  })
+  const weekly = funds()
+  assert.equal(weekly.throughDate, '2026-08-17')
+  assert.equal(weekly.reservedSavings, 100.05)
+  assert.equal(weekly.total, 50.05)
+  assert.equal(weekly.spendableToday, 900.01)
+  assert.equal(new Set(weekly.items.map((item) => item.id)).size, 5)
+
+  const rent = request<{ id: number }>('/fixed-expenses', 'POST', {
+    ...common, name: 'Renta', paymentDay: 10, estimatedAmount: 100.02, isVariable: false,
+  })
+  assert.equal(funds().spendableToday, 699.97)
+  request(`/fixed-expenses/${rent.id}/payments`, 'POST', {
+    amount: 40.02, periodMonth: 7, periodYear: 2026, paymentDate: '2026-07-10', isPaid: true,
+  })
+  assert.equal(funds().items.find((item) => item.overdue)?.amount, 60)
+  assert.equal(funds().spendableToday, 699.97)
+  const loan = {
+    ...common, originalAmount: 120.02, annualRate: 0, totalInstallments: 2, paymentType: 'variable',
+    startDate: '2026-07-17', paymentDay: 17,
+  }
+  request('/loans', 'POST', { ...loan, name: 'Nómina', affectsInstrumentBalance: false })
+  assert.equal(funds().spendableToday, 699.97)
+  const debt = request<{ id: number }>('/loans', 'POST', { ...loan, name: 'Préstamo' })
+  assert.equal(funds().spendableToday, 579.95)
+  request(`/loans/${debt.id}/payments/1/pay`, 'POST', { paidDate: '2026-07-18' })
+  assert.equal(funds().spendableToday, 579.95)
+
+  const purchase = { currencyId: 1, instrumentId: card, type: 'expense', transactionDate: '2026-07-18' }
+  request('/transactions', 'POST', { ...purchase, amount: 600, isMsi: true, msiMonths: 6 })
+  request('/transactions', 'POST', { ...purchase, amount: 25 })
+  const changes = () => getDatabase().prepare('SELECT total_changes()').pluck().get()
+  const before = changes()
+  assert.equal(funds().items.find((item) => item.estimated)?.amount, 125)
+  assert.equal(funds().spendableToday, 454.95)
+  assert.equal(changes(), before)
+  request('/transfers', 'POST', {
+    sourceInstrumentId: account, destinationInstrumentId: card, currencyId: 1,
+    type: 'card_payment', amount: 30.50, transferDate: '2026-07-18',
+  })
+  assert.equal(funds().items.find((item) => item.estimated)?.amount, 94.50)
+  assert.equal(funds().spendableToday, 454.95)
+  request('/statements', 'POST', { instrumentId: card, cutOffDate: '2026-07-24' })
+  const afterCut = funds()
+  assert.equal(afterCut.items.filter((item) => item.type === 'card_payment').length, 1)
+  assert.equal(afterCut.items.some((item) => item.estimated), false)
+  assert.equal(afterCut.spendableToday, 454.95)
+  const statement = request<Array<{ id: number; cutOffDate: string }>>(`/statements?instrument_id=${card}`)
+    .find((item) => item.cutOffDate === '2026-07-24')
+  assert.ok(statement)
+  request(`/statements/${statement.id}`, 'PUT', { paymentDueDate: '2026-08-18' })
+  assert.equal(funds().spendableToday, 549.45)
+  request(`/statements/${statement.id}`, 'PUT', { paymentDueDate: '2026-08-05' })
+  request('/transactions', 'POST', { ...purchase, instrumentId: account, amount: 500 })
+  assert.equal(funds().spendableToday, 0)
+  assert.equal(funds().shortfall, 45.05)
 }
 
 async function verifyAutomaticBackups(): Promise<void> {

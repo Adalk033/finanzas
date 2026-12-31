@@ -572,9 +572,16 @@ export interface DashboardUpcomingCommitment {
   type: DashboardUpcomingCommitmentType
   instrumentName: string | null
   affectsAvailableBalance: boolean
+  overdue: boolean
+  estimated?: boolean
 }
 
 export interface DashboardUpcomingCommitments {
+  throughDate: string
+  liquidBalance: number
+  reservedSavings: number
+  spendableToday: number
+  shortfall: number
   total: number
   availableAfterCommitments: number
   items: DashboardUpcomingCommitment[]

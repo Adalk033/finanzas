@@ -1,4 +1,5 @@
 import { getLocale, t } from '../../i18n/catalog'
+import { useState } from 'react'
 import { ActionButton } from '../ActionButton'
 import {
   Bar,
@@ -84,6 +85,10 @@ export function DashboardSection({
   onDashboardExpensePeriodChange,
   onDashboardBalanceEvolutionPeriodChange,
 }: DashboardSectionProps) {
+  const [showAllCommitments, setShowAllCommitments] = useState(false)
+  const funds = dashboardUpcomingCommitments
+  const hasEstimate = hasConfig && !dashboardError && Boolean(funds.throughDate)
+  const visibleCommitments = showAllCommitments ? funds.items : funds.items.slice(0, 6)
   const balanceEvolutionPoints = dashboardBalanceEvolution.points.map((point) => ({
     ...point,
     label: formatIsoDate(point.date),
@@ -107,7 +112,8 @@ export function DashboardSection({
       {!hasConfig ? <p className="message message--info">{t('dashboard.openTheDesktopAppToAccessYourLocal')}</p> : null}
       {isDashboardLoading ? <p className="message message--info">{t('common.loadingOverviewAndCharts')}</p> : null}
       {dashboardError ? <p className="message message--error">{dashboardError}</p> : null}
-      {hasConfig
+      {hasEstimate
+        && funds.shortfall === 0
         && dashboardSummary.totalAvailable === 0
         && dashboardSummary.totalCreditDebt === 0
         && dashboardSummary.totalLoanDebt === 0 ? (
@@ -118,11 +124,17 @@ export function DashboardSection({
 
       <div className="dashboard-primary-metrics">
         <article className="summary-card summary-card--primary">
-          <p className="summary-card__label">{t('common.availableFunds')}</p>
-          <p className="summary-card__value summary-card__value--positive">
-            {formatCurrency(dashboardSummary.totalAvailable)}
+          <p className="summary-card__label">{t('dashboard.spendableToday')}</p>
+          <p className={`summary-card__value ${funds.shortfall > 0 ? 'summary-card__value--negative' : 'summary-card__value--positive'}`}>
+            {formatCurrency(hasEstimate ? funds.spendableToday : null)}
           </p>
-          <p className="summary-card__hint">{t('common.balanceYouCanUseToday')}</p>
+          {hasEstimate && (
+            <p className={`summary-card__hint${funds.shortfall > 0 ? ' summary-card__hint--shortfall' : ''}`}>
+              {funds.shortfall > 0
+                ? t('dashboard.shortfall', { amount: formatCurrency(funds.shortfall) })
+                : t('dashboard.spendableThrough', { date: formatIsoDate(funds.throughDate) })}
+            </p>
+          )}
         </article>
         <article className="summary-card summary-card--primary">
           <p className="summary-card__label">{t('common.netBalance')}</p>
@@ -148,28 +160,30 @@ export function DashboardSection({
         </article>
       </div>
 
-      <article className="dashboard-commitments">
+      {hasEstimate && <article className="dashboard-commitments">
         <header className="mini-card__header">
-          <h3 className="mini-card__title">{t('common.next30Days')}</h3>
+          <h3 className="mini-card__title">{t('dashboard.fundsBreakdown', { date: formatIsoDate(funds.throughDate) })}</h3>
           <p className="mini-card__subtitle">{t('dashboard.scheduledPaymentsAndChargesToAccountFor')}</p>
         </header>
         <div className="dashboard-commitments__summary">
           <div>
-            <p className="summary-card__label">{t('common.estimatedCommitments')}</p>
-            <p className="summary-card__value summary-card__value--warning">{formatCurrency(dashboardUpcomingCommitments.total)}</p>
+            <p className="summary-card__label">{t('dashboard.liquidBalance')}</p>
+            <p className="summary-card__value">{formatCurrency(funds.liquidBalance)}</p>
           </div>
           <div>
-            <p className="summary-card__label">{t('common.availableAfterCommitments')}</p>
-            <p className={`summary-card__value ${dashboardUpcomingCommitments.availableAfterCommitments >= 0 ? 'summary-card__value--positive' : 'summary-card__value--negative'}`}>
-              {formatCurrency(dashboardUpcomingCommitments.availableAfterCommitments)}
-            </p>
+            <p className="summary-card__label">{t('common.estimatedCommitments')}</p>
+            <p className="summary-card__value summary-card__value--warning">{formatCurrency(funds.total)}</p>
+          </div>
+          <div>
+            <p className="summary-card__label">{t('dashboard.reservedSavings')}</p>
+            <p className="summary-card__value">{formatCurrency(funds.reservedSavings)}</p>
           </div>
         </div>
-        {dashboardUpcomingCommitments.items.length === 0 ? (
+        {funds.items.length === 0 ? (
           <p className="card__subtitle">{t('dashboard.noPaymentsOrChargesAreScheduledInThe')}</p>
         ) : (
           <div className="dashboard-commitments__list">
-            {dashboardUpcomingCommitments.items.slice(0, 6).map((commitment) => (
+            {visibleCommitments.map((commitment) => (
               <div key={commitment.id} className="dashboard-commitment">
                 <time className="dashboard-commitment__date" dateTime={commitment.date}>{formatIsoDate(commitment.date)}</time>
                 <div className="dashboard-commitment__details">
@@ -177,17 +191,22 @@ export function DashboardSection({
                   <p className="dashboard-commitment__meta">
                     {COMMITMENT_TYPE_LABELS[commitment.type]}{commitment.instrumentName ? ` · ${commitment.instrumentName}` : ''}
                     {!commitment.affectsAvailableBalance ? t('common.deductedFromIncome') : ''}
+                    {commitment.estimated && <span> · {t('dashboard.estimatedStatement')}</span>}
+                    {commitment.overdue && <span className="dashboard-commitment__overdue"> · {t('dashboard.overdue')}</span>}
                   </p>
                 </div>
                 <strong className="dashboard-commitment__amount">{formatCurrency(commitment.amount)}</strong>
               </div>
             ))}
-            {dashboardUpcomingCommitments.items.length > 6 ? (
-              <p className="card__subtitle">{t('dashboard.moreCommitments', { count: dashboardUpcomingCommitments.items.length - 6 })}</p>
+            {funds.items.length > 6 ? (
+              <button type="button" className="button button--secondary dashboard-commitments__toggle"
+                aria-expanded={showAllCommitments} onClick={() => setShowAllCommitments(!showAllCommitments)}>
+                {showAllCommitments ? t('dashboard.fewerCommitments') : t('dashboard.moreCommitments', { count: funds.items.length })}
+              </button>
             ) : null}
           </div>
         )}
-      </article>
+      </article>}
 
       <div className="dashboard-charts">
         <article className="mini-card">

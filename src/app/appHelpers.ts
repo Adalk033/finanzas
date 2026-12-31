@@ -323,6 +323,11 @@ export const EMPTY_DASHBOARD_SUMMARY: DashboardSummary = {
 }
 
 export const EMPTY_DASHBOARD_UPCOMING_COMMITMENTS = {
+  throughDate: '',
+  liquidBalance: 0,
+  reservedSavings: 0,
+  spendableToday: 0,
+  shortfall: 0,
   total: 0,
   availableAfterCommitments: 0,
   items: [],

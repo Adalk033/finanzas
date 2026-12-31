@@ -142,16 +142,9 @@ function calculateStatementTotal(
   return Math.max(0, toNumber(regular.total) + msiTotal)
 }
 
-export function refreshInstrumentStatements(db: Database.Database, instrumentId: number): void {
-  const rows = db.prepare(`
-    SELECT id, cut_off_date FROM credit_card_statements WHERE instrument_id = ?
-    ORDER BY cut_off_date, id
-  `).all(instrumentId) as Array<{ id: number; cut_off_date: string }>
-  if (rows.length === 0) return
+type StatementCharge = { id: number; date: string; amountCents: number }
 
-  const charges = rows.map((row) => ({
-    id: row.id, date: row.cut_off_date, amountCents: calculateStatementTotal(db, instrumentId, row.cut_off_date),
-  }))
+function calculateSettlements(db: Database.Database, instrumentId: number, charges: StatementCharge[]) {
   const payments = db.prepare(`
     SELECT id, transfer_date AS date, amount_cents AS amountCents,
            requested_statement_id AS requestedStatementId
@@ -176,6 +169,62 @@ export function refreshInstrumentStatements(db: Database.Database, instrumentId:
     balanceEntries.filter((entry) => entry.source_type === 'reconciliation'),
     balanceEntries.filter((entry) => entry.source_type === 'opening_balance'),
   )
+  return { payments, settlements }
+}
+
+// Preview upcoming statements without creating records or changing payment allocations.
+export function estimateCardPayments(db: Database.Database, today: string, throughDate: string) {
+  const cards = db.prepare(`
+    SELECT id, name, cut_off_day, payment_due_day FROM financial_instruments
+    WHERE is_active = 1 AND type = 'credit_card' AND cut_off_day IS NOT NULL AND payment_due_day IS NOT NULL
+  `).all() as Array<{ id: number; name: string; cut_off_day: number; payment_due_day: number }>
+  const knownCharges = db.prepare(`
+    SELECT id, cut_off_date AS date, total_amount_cents AS amountCents
+    FROM credit_card_statements WHERE instrument_id = ? ORDER BY cut_off_date, id
+  `)
+  const estimates: Array<{ id: string; name: string; date: string; amountCents: number }> = []
+  for (const card of cards) {
+    const charges = knownCharges.all(card.id) as StatementCharge[]
+    const dueDates = new Map<number, string>()
+    let cutoff = latestCutOffDate(today, card.cut_off_day)
+    while (cutoff <= throughDate) {
+      const dueDate = defaultPaymentDueDate(cutoff, card.payment_due_day)
+      if (dueDate > throughDate) break
+      // A manually recorded statement may close on a different day of the same month.
+      if (!charges.some((charge) => charge.date.slice(0, 7) === cutoff.slice(0, 7))) {
+        const amountCents = calculateStatementTotal(db, card.id, cutoff)
+        if (amountCents > 0) {
+          // Negative IDs distinguish projections from real statements and targeted payments.
+          const id = -(dueDates.size + 1)
+          charges.push({ id, date: cutoff, amountCents })
+          dueDates.set(id, dueDate)
+        }
+      }
+      cutoff = addMonths(cutoff, 1, card.cut_off_day)
+    }
+    if (!dueDates.size) continue
+    const { settlements } = calculateSettlements(db, card.id, charges)
+    for (const [id, date] of dueDates) {
+      const amountCents = settlements.get(id)!.remainingCents
+      if (amountCents > 0) {
+        estimates.push({ id: `card-estimate-${card.id}-${date}`, name: card.name, date, amountCents })
+      }
+    }
+  }
+  return estimates
+}
+
+export function refreshInstrumentStatements(db: Database.Database, instrumentId: number): void {
+  const rows = db.prepare(`
+    SELECT id, cut_off_date FROM credit_card_statements WHERE instrument_id = ?
+    ORDER BY cut_off_date, id
+  `).all(instrumentId) as Array<{ id: number; cut_off_date: string }>
+  if (rows.length === 0) return
+
+  const charges = rows.map((row) => ({
+    id: row.id, date: row.cut_off_date, amountCents: calculateStatementTotal(db, instrumentId, row.cut_off_date),
+  }))
+  const { payments, settlements } = calculateSettlements(db, instrumentId, charges)
 
   const saveAllocation = db.prepare(`
     INSERT INTO statement_payment_allocations (transfer_id, statement_id, amount_cents)

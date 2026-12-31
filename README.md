@@ -104,6 +104,23 @@ adjustments affect the recognized result; the cash flow only considers account
 and debit inflows and outflows, plus debt payments. Initial balances remain
 excluded from income and expenses.
 
+## Available to spend today
+
+Home starts with active account and standalone debit balances. It subtracts
+scheduled commitments through the date 30 days from today and amounts already
+saved in active goals linked to those funds. A linked debit card contributes
+no extra balance. Credit limits, expected income, unlinked savings goals and
+loans deducted from income do not enter the calculation.
+
+The estimate reserves every scheduled subscription charge and the unpaid part
+of each dated fixed expense, including the current month's overdue amount.
+It includes overdue and upcoming loan installments and card statements.
+For an upcoming card payment without a recorded statement, it estimates the
+amount from recorded purchases, applicable MSI installments, prepayments and
+reconciliations. These estimates never create statements. Charges without
+dates cannot be forecast. A negative result appears as zero available and
+a separate shortfall. The calculation does not transfer or lock funds.
+
 ## Language
 
 Finanzas Lit opens in English by default. Use **Settings → Language** to switch to Español. The app saves the preference locally and reopens Settings in the selected language.
