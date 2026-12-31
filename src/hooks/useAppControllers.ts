@@ -83,6 +83,7 @@ export function useAppControllers() {
     loadInstruments: instrumentsController.loadInstruments,
     loadCategories: categoriesController.loadCategories,
     loadTransactions: transactionsController.loadTransactions,
+    loadCardMovements: creditCardsController.loadCardMovements,
     loadStatements: creditCardsController.loadStatements,
     loadTransfers: creditCardsController.loadTransfers,
     loadDebitCardMovements: debitCardsController.loadDebitCardMovements,

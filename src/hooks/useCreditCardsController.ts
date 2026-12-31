@@ -1,5 +1,6 @@
 import { t } from '../i18n/catalog'
-import { useEffect, useMemo, useState, type SyntheticEvent } from 'react'
+import { useMemo, useState, type SyntheticEvent } from 'react'
+import { useCardMovements } from './useCardMovements'
 import { apiClient } from '../api/client'
 import {
   EMPTY_STATEMENT_UPDATE_FORM,
@@ -33,10 +34,8 @@ export function useCreditCardsController({
   const [selectedCardId, setSelectedCardId] = useState(0)
   const [statements, setStatements] = useState<CreditCardStatement[]>([])
   const [transfers, setTransfers] = useState<Transfer[]>([])
-  const [cardMovements, setCardMovements] = useState<Transaction[]>([])
   const [isStatementsLoading, setIsStatementsLoading] = useState(false)
   const [isTransfersLoading, setIsTransfersLoading] = useState(false)
-  const [isCardMovementsLoading, setIsCardMovementsLoading] = useState(false)
   const [statementMessage, setStatementMessage] = useState('')
   const [statementError, setStatementError] = useState('')
   const [actionMessage, setActionMessage] = useState('')
@@ -70,8 +69,11 @@ export function useCreditCardsController({
     ),
     [instruments],
   )
-  const resolvedSelectedCardId = selectedCardId || creditCardInstruments[0]?.id || 0
-  const selectedCard = creditCardInstruments.find((card) => card.id === resolvedSelectedCardId) ?? null
+  const selectedCard = creditCardInstruments.find((card) => card.id === selectedCardId) ?? creditCardInstruments[0] ?? null
+  const resolvedSelectedCardId = selectedCard?.id ?? 0
+  const {
+    movements: cardMovements, loading: isCardMovementsLoading, error: movementError, load: loadCardMovements,
+  } = useCardMovements(resolvedSelectedCardId)
   const paymentSourceInstruments = useMemo(
     () => sourceTransferInstruments.filter(
       (instrument) => selectedCard === null || instrument.currencyId === selectedCard.currencyId,
@@ -156,39 +158,6 @@ export function useCreditCardsController({
     setIsTransfersLoading(false)
   }
 
-  const loadCardMovements = async (cardId = resolvedSelectedCardId): Promise<void> => {
-    if (cardId < 1) {
-      setCardMovements([])
-      return
-    }
-    setIsCardMovementsLoading(true)
-    const result = await apiClient.getTransactions({ instrumentIds: [cardId] })
-    if (!result.success) {
-      setActionError(result.error ?? t('feedback.cardTransactionsCouldNotBeLoaded'))
-    } else {
-      setCardMovements(result.data ?? [])
-    }
-    setIsCardMovementsLoading(false)
-  }
-
-  useEffect(() => {
-    if (resolvedSelectedCardId < 1) {
-      return
-    }
-    let active = true
-    void apiClient.getTransactions({ instrumentIds: [resolvedSelectedCardId] }).then((result) => {
-      if (!active) return
-      if (result.success) {
-        setCardMovements(result.data ?? [])
-      } else {
-        setActionError(result.error ?? t('feedback.cardTransactionsCouldNotBeLoaded'))
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [resolvedSelectedCardId])
-
   const selectCard = (cardId: number): void => {
     const nextCard = creditCardInstruments.find((card) => card.id === cardId) ?? null
     const nextPaymentSources = sourceTransferInstruments.filter(
@@ -247,7 +216,7 @@ export function useCreditCardsController({
     }
     setActionMessage(t('feedback.purchaseRecordedSuccessfully'))
     resetPurchaseForm()
-    await Promise.all([loadInstruments(), loadStatements(), loadCardMovements(payload.instrumentId)])
+    await Promise.all([loadInstruments(), loadStatements(), loadCardMovements()])
   }
 
   const setPaymentAmount = (amount: number | null): void => {
@@ -316,7 +285,7 @@ export function useCreditCardsController({
     await Promise.all([
       loadInstruments(),
       loadStatements(),
-      loadCardMovements(resolvedSelectedCardId),
+      loadCardMovements(),
     ])
     return true
   }
@@ -467,7 +436,7 @@ export function useCreditCardsController({
     isTransfersLoading,
     isCardMovementsLoading,
     actionMessage,
-    actionError,
+    actionError: actionError || movementError,
     statementMessage,
     statementError,
     purchaseForm,
@@ -477,7 +446,7 @@ export function useCreditCardsController({
     selectedPaymentSourceId,
     editingStatementId,
     statementUpdateForm,
-    selectedStatementDetail,
+    selectedStatementDetail: selectedStatementDetail?.instrumentId === resolvedSelectedCardId ? selectedStatementDetail : null,
     statementMovements,
     isStatementMovementsLoading,
     transferForm,

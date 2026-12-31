@@ -8,6 +8,7 @@ type SectionLoaders = {
   loadInstruments: () => Promise<void>
   loadCategories: () => Promise<void>
   loadTransactions: () => Promise<void>
+  loadCardMovements: () => Promise<void>
   loadStatements: () => Promise<void>
   loadTransfers: () => Promise<void>
   loadDebitCardMovements: () => Promise<void>
@@ -73,6 +74,7 @@ export function useSectionDataLoader(hasConfig: boolean, loaders: SectionLoaders
       await Promise.all([
         loaders.loadCategories(),
         loaders.loadInstruments(),
+        loaders.loadCardMovements(),
         loaders.loadStatements(),
         loaders.loadTransfers(),
       ])

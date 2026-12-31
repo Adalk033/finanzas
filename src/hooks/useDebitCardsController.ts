@@ -1,12 +1,12 @@
 import { t } from '../i18n/catalog'
-import { useEffect, useMemo, useState, type SyntheticEvent } from 'react'
+import { useMemo, useState, type SyntheticEvent } from 'react'
+import { useCardMovements } from './useCardMovements'
 import { apiClient } from '../api/client'
 import { EMPTY_TRANSACTION_FORM } from '../app/appHelpers'
 import type {
   Category,
   FinancialInstrument,
   ReconciliationInput,
-  Transaction,
   TransactionInput,
 } from '../types/domain'
 
@@ -22,8 +22,6 @@ export function useDebitCardsController({
   loadInstruments,
 }: UseDebitCardsControllerParams) {
   const [selectedDebitCardId, setSelectedDebitCardId] = useState(0)
-  const [debitCardMovements, setDebitCardMovements] = useState<Transaction[]>([])
-  const [isDebitCardMovementsLoading, setIsDebitCardMovementsLoading] = useState(false)
   const [debitCardMessage, setDebitCardMessage] = useState('')
   const [debitCardError, setDebitCardError] = useState('')
   const [debitCardMovementForm, setDebitCardMovementForm] = useState<TransactionInput>(
@@ -34,10 +32,12 @@ export function useDebitCardsController({
     () => instruments.filter((instrument) => instrument.type === 'debit_card' && instrument.isActive),
     [instruments],
   )
-  const resolvedSelectedDebitCardId = selectedDebitCardId || debitCardInstruments[0]?.id || 0
-  const selectedDebitCard = debitCardInstruments.find(
-    (card) => card.id === resolvedSelectedDebitCardId,
-  ) ?? null
+  const selectedDebitCard = debitCardInstruments.find((card) => card.id === selectedDebitCardId)
+    ?? debitCardInstruments[0] ?? null
+  const resolvedSelectedDebitCardId = selectedDebitCard?.id ?? 0
+  const {
+    movements: debitCardMovements, loading: isDebitCardMovementsLoading, error: movementError, load: loadDebitCardMovements,
+  } = useCardMovements(resolvedSelectedDebitCardId)
   const debitCardMovementCategories = useMemo(() => {
     return categories.filter((category) => (
       category.isActive
@@ -50,47 +50,9 @@ export function useDebitCardsController({
     )?.subcategories.filter((subcategory) => subcategory.isActive) ?? []
   }, [debitCardMovementCategories, debitCardMovementForm.categoryId])
 
-  const loadDebitCardMovements = async (cardId = resolvedSelectedDebitCardId): Promise<void> => {
-    if (cardId < 1) {
-      setDebitCardMovements([])
-      return
-    }
-
-    setIsDebitCardMovementsLoading(true)
-    setDebitCardError('')
-    const result = await apiClient.getTransactions({ instrumentIds: [cardId] })
-    if (!result.success) {
-      setDebitCardError(result.error ?? t('feedback.cardTransactionsCouldNotBeLoaded'))
-    } else {
-      setDebitCardMovements(result.data ?? [])
-    }
-    setIsDebitCardMovementsLoading(false)
-  }
-
-  useEffect(() => {
-    if (resolvedSelectedDebitCardId < 1) {
-      return
-    }
-    let isCurrent = true
-    void apiClient.getTransactions({ instrumentIds: [resolvedSelectedDebitCardId] }).then((result) => {
-      if (!isCurrent) return
-      if (result.success) {
-        setDebitCardMovements(result.data ?? [])
-      } else {
-        setDebitCardError(result.error ?? t('feedback.cardTransactionsCouldNotBeLoaded'))
-      }
-      setIsDebitCardMovementsLoading(false)
-    })
-    return () => {
-      isCurrent = false
-    }
-  }, [resolvedSelectedDebitCardId])
-
   const selectDebitCard = (cardId: number): void => {
     const card = debitCardInstruments.find((item) => item.id === cardId) ?? null
     setSelectedDebitCardId(cardId)
-    setDebitCardMovements([])
-    setIsDebitCardMovementsLoading(true)
     setDebitCardError('')
     setDebitCardMessage('')
     setDebitCardMovementForm({
@@ -151,7 +113,7 @@ export function useDebitCardsController({
       ? t('feedback.incomeRecordedSuccessfully')
       : t('feedback.expenseRecordedSuccessfully'))
     resetDebitCardMovementForm()
-    await Promise.all([loadInstruments(), loadDebitCardMovements(selectedDebitCard.id)])
+    await Promise.all([loadInstruments(), loadDebitCardMovements()])
     return true
   }
 
@@ -170,7 +132,7 @@ export function useDebitCardsController({
     }
 
     setDebitCardMessage(t('feedback.balanceReconciledWithAnAdjustmentRecordedInThe'))
-    await Promise.all([loadInstruments(), loadDebitCardMovements(resolvedSelectedDebitCardId)])
+    await Promise.all([loadInstruments(), loadDebitCardMovements()])
     return true
   }
 
@@ -181,7 +143,7 @@ export function useDebitCardsController({
     debitCardMovements,
     isDebitCardMovementsLoading,
     debitCardMessage,
-    debitCardError,
+    debitCardError: debitCardError || movementError,
     debitCardMovementForm,
     debitCardMovementCategories,
     debitCardMovementSubcategories,

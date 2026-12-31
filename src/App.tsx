@@ -389,6 +389,7 @@ export function App() {
               onCancelStatementUpdate={creditCardsController.resetStatementUpdateForm}
               onReload={() => {
                 void Promise.all([
+                  instrumentsController.loadInstruments(),
                   creditCardsController.loadStatements(),
                   creditCardsController.loadTransfers(),
                   creditCardsController.loadCardMovements(),
