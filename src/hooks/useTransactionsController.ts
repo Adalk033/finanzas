@@ -5,6 +5,7 @@ import {
   EMPTY_TRANSACTION_FILTERS,
   EMPTY_TRANSACTION_FORM,
   EMPTY_TRANSFER_FORM,
+  localDateInputValue,
 } from '../app/appHelpers'
 import type {
   Category,
@@ -38,6 +39,8 @@ export function useTransactionsController({
   const [transactionError, setTransactionError] = useState('')
   const [transactionForm, setTransactionForm] = useState<TransactionInput>(EMPTY_TRANSACTION_FORM)
   const [editingTransactionId, setEditingTransactionId] = useState<number | null>(null)
+  const [isEditorOpen, setIsEditorOpen] = useState(false)
+  const lastInstrument = useRef<number | null>(null)
   const { appliedFilters: transactionFilters, getRequestedFilters, runFilterQuery } = useAppliedFilters(EMPTY_TRANSACTION_FILTERS)
   const [transactionSearch, setTransactionSearch] = useState('')
   const [activeMsiTransactions, setActiveMsiTransactions] = useState<Transaction[]>([])
@@ -96,7 +99,7 @@ export function useTransactionsController({
     return (notes ?? '').startsWith(NO_BALANCE_IMPACT_NOTE_PREFIX)
   }
 
-  const selectedTransactionInstrumentId = transactionForm.instrumentId === 0 ? (instruments[0]?.id ?? 0) : transactionForm.instrumentId
+  const selectedTransactionInstrumentId = transactionForm.instrumentId || (instruments.find((item) => item.isActive)?.id ?? 0)
   const selectedTransactionCategoryId = transactionForm.categoryId
 
   const selectedTransactionInstrument = useMemo(() => {
@@ -238,17 +241,37 @@ export function useTransactionsController({
     await Promise.all([loadInstruments(), loadTransactions(1)])
   }
 
-  const resetTransactionForm = (): void => {
+  const resetTransactionForm = (keepContext = false): void => {
+    const active = instruments.filter((item) => item.isActive)
+    const instrument = active.find((item) => item.id === lastInstrument.current) ?? active[0]
     setEditingTransactionId(null)
     setExcludeFromBalance(false)
     setTransactionForm({
       ...EMPTY_TRANSACTION_FORM,
-      instrumentId: instruments[0]?.id ?? 0,
-      categoryId: null,
+      transactionDate: keepContext ? transactionForm.transactionDate : localDateInputValue(),
+      type: keepContext ? transactionForm.type : 'expense',
+      instrumentId: instrument?.id ?? 0,
+      currencyId: instrument?.currencyId ?? 1,
     })
   }
 
+  const openTransaction = (): void => {
+    resetTransactionForm()
+    setTransactionError('')
+    setTransactionMessage('')
+    setIsEditorOpen(true)
+  }
+
+  const closeTransaction = (): void => {
+    setIsEditorOpen(false)
+    setTransactionError('')
+    resetTransactionForm()
+  }
+
   const startTransactionEdit = (transaction: Transaction): void => {
+    setTransactionError('')
+    setTransactionMessage('')
+    setIsEditorOpen(true)
     setEditingTransactionId(transaction.id)
     setExcludeFromBalance(!transaction.affectsBalance || isExcludedByNotes(transaction.notes))
     setTransactionForm({
@@ -282,8 +305,7 @@ export function useTransactionsController({
     }
   }
 
-  const handleTransactionSubmit = async (event: SyntheticEvent<HTMLFormElement>): Promise<boolean> => {
-    event.preventDefault()
+  const handleTransactionSubmit = async (saveAnother: boolean): Promise<boolean> => {
     setTransactionError('')
     setTransactionMessage('')
 
@@ -292,16 +314,17 @@ export function useTransactionsController({
     const payload: TransactionInput = {
       ...transactionForm,
       instrumentId: selectedTransactionInstrumentId,
+      currencyId: selectedTransactionInstrument?.currencyId ?? transactionForm.currencyId,
       categoryId: selectedTransactionCategoryId,
       subcategoryId: transactionForm.subcategoryId,
       description: transactionForm.description.trim(),
       notes: buildNotesWithBalanceFlag(transactionForm.notes, false),
       affectsBalance: !(canExcludeFromBalance && excludeFromBalance),
-      isMsi: transactionForm.type === 'expense' ? transactionForm.isMsi : false,
-      msiMonths: transactionForm.type === 'expense' && transactionForm.isMsi ? transactionForm.msiMonths : null,
+      isMsi: canExcludeFromBalance && transactionForm.isMsi,
+      msiMonths: canExcludeFromBalance && transactionForm.isMsi ? transactionForm.msiMonths : null,
     }
 
-    if (payload.instrumentId < 1) {
+    if (!selectedTransactionInstrument?.isActive) {
       setTransactionError(t('feedback.selectAValidInstrument'))
       return false
     }
@@ -325,9 +348,7 @@ export function useTransactionsController({
       }
 
       setTransactionMessage(t('feedback.transactionUpdatedSuccessfully'))
-      resetTransactionForm()
-      await loadInstruments()
-      await loadTransactions()
+      closeTransaction()
       return true
     }
 
@@ -339,9 +360,10 @@ export function useTransactionsController({
     }
 
     setTransactionMessage(t('feedback.transactionCreatedSuccessfully'))
-    resetTransactionForm()
-    await loadInstruments()
-    await loadTransactions(1)
+    lastInstrument.current = payload.instrumentId
+    if (saveAnother) resetTransactionForm(true)
+    else closeTransaction()
+    requestedPage.current = 1
     return true
   }
 
@@ -393,6 +415,9 @@ export function useTransactionsController({
   }
 
   return {
+    isEditorOpen,
+    openTransaction,
+    closeTransaction,
     transactions,
     isTransactionsLoading,
     transactionMessage,

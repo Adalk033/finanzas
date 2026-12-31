@@ -5,6 +5,11 @@ import type { ApiResponse, DatabaseInfo } from '../src/types/config.js'
 import type { LocalRequestPayload } from './local-service.js'
 
 contextBridge.exposeInMainWorld('localDatabase', {
+  onDailyMaintenance: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on(IPC_CHANNELS.DAILY_MAINTENANCE_COMPLETED, listener)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.DAILY_MAINTENANCE_COMPLETED, listener)
+  },
   request: (payload: LocalRequestPayload): Promise<ApiResponse<unknown>> =>
     ipcRenderer.invoke(IPC_CHANNELS.DATABASE_REQUEST, payload),
   getInfo: (): Promise<DatabaseInfo> =>

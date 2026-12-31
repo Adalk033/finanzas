@@ -4,8 +4,9 @@ import { loadLanguage, saveLanguage } from './language-preference.js'
 import path from 'node:path'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, dialog, ipcMain, Notification, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Notification, powerMonitor, type IpcMainInvokeEvent } from 'electron'
 import { IPC_CHANNELS } from './ipc-channels.js'
+import { AUTOMATIC_BACKUP_LIMIT, createAutomaticBackups } from './automatic-backups.js'
 import {
   backupLocalDb,
   closeLocalDb,
@@ -13,6 +14,7 @@ import {
   restoreLocalDb,
 } from './local-db.js'
 import {
+  createDailyMaintenanceCheck,
   getLocalDatabaseInfo,
   exportTransactionsCsv,
   getDueReminderNotifications,
@@ -25,6 +27,9 @@ import {
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const shownNotificationIds = new Set<number>()
+const checkDailyMaintenance = createDailyMaintenanceCheck()
+let notificationErrorShown = false
+let maintenanceErrorShown = false
 
 function resolvePreloadPath(): string {
   const candidates = [
@@ -90,7 +95,6 @@ function showDueNotifications(): void {
   if (!Notification.isSupported()) return
   for (const reminder of getDueReminderNotifications()) {
     if (shownNotificationIds.has(reminder.id)) continue
-    shownNotificationIds.add(reminder.id)
     const notification = new Notification({
       title: reminder.title,
       body: reminder.body || t('desktop.youHaveAPendingFinancialReminder'),
@@ -102,7 +106,37 @@ function showDueNotifications(): void {
       mainWindow?.focus()
     })
     notification.show()
+    shownNotificationIds.add(reminder.id)
   }
+}
+
+function notifyAfterCommit(): void {
+  try {
+    showDueNotifications()
+    notificationErrorShown = false
+  } catch {
+    if (!notificationErrorShown) {
+      notificationErrorShown = true
+      dialog.showErrorBox('Finanzas Lit', t('desktop.notificationsFailed'))
+    }
+  }
+}
+
+function updateDueItems(): void {
+  try {
+    if (!checkDailyMaintenance()) return
+    maintenanceErrorShown = false
+  } catch {
+    if (!maintenanceErrorShown) {
+      maintenanceErrorShown = true
+      dialog.showErrorBox('Finanzas Lit', t('desktop.dailyMaintenanceFailed'))
+    }
+    return
+  }
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(IPC_CHANNELS.DAILY_MAINTENANCE_COMPLETED)
+  }
+  notifyAfterCommit()
 }
 
 function removeObsoleteConnectionDatabase(userDataPath: string): void {
@@ -126,7 +160,7 @@ function protectDatabaseFiles(dbPath: string): void {
   }
 }
 
-function registerIpcHandlers(): void {
+function registerIpcHandlers(backups: ReturnType<typeof createAutomaticBackups>): void {
   ipcMain.handle(IPC_CHANNELS.GET_LANGUAGE, (event) => {
     assertTrustedIpcEvent(event)
     return { success: true, data: getLanguage() }
@@ -153,13 +187,16 @@ function registerIpcHandlers(): void {
     (event, payload: LocalRequestPayload) => {
       assertTrustedIpcEvent(event)
       const response = handleLocalRequest(payload)
-      showDueNotifications()
+      if (response.success) notifyAfterCommit()
       return response
     },
   )
   ipcMain.handle(IPC_CHANNELS.DATABASE_INFO, (event) => {
     assertTrustedIpcEvent(event)
-    return getLocalDatabaseInfo()
+    return {
+      ...getLocalDatabaseInfo(),
+      automaticBackups: { directory: backups.directory, limit: AUTOMATIC_BACKUP_LIMIT },
+    }
   })
   ipcMain.handle(IPC_CHANNELS.DATABASE_BACKUP, async (event) => {
     assertTrustedIpcEvent(event)
@@ -169,6 +206,9 @@ function registerIpcHandlers(): void {
       filters: [{ name: 'SQLite', extensions: ['sqlite'] }],
     })
     if (result.canceled || !result.filePath) return { success: true, canceled: true }
+    if (backups.isReservedPath(result.filePath)) {
+      return { success: false, error: t('desktop.reservedBackupName') }
+    }
     try {
       await backupLocalDb(result.filePath)
       return { success: true, path: result.filePath }
@@ -180,13 +220,17 @@ function registerIpcHandlers(): void {
     assertTrustedIpcEvent(event)
     const result = await dialog.showOpenDialog({
       title: t('desktop.restoreFinanzasLitBackup'),
+      defaultPath: backups.directory,
       properties: ['openFile'],
       filters: [{ name: 'SQLite', extensions: ['sqlite', 'db'] }],
     })
     if (result.canceled || !result.filePaths[0]) return { success: true, canceled: true }
+    // A running SQLite backup must release the connection before it is replaced.
+    if (backups.pending) await Promise.allSettled([backups.pending])
     try {
-      restoreLocalDb(result.filePaths[0])
-      runLocalMaintenance()
+      restoreLocalDb(result.filePaths[0], runLocalMaintenance)
+      shownNotificationIds.clear()
+      notifyAfterCommit()
       return { success: true }
     } catch {
       return { success: false, error: t('desktop.theBackupIsInvalidOrCouldNotBe') }
@@ -256,10 +300,40 @@ async function startApp(): Promise<void> {
     : path.join(app.getAppPath(), 'finanzas.dev.sqlite')
   initializeLocalDb(dbPath)
   protectDatabaseFiles(dbPath)
-  runLocalMaintenance()
-  registerIpcHandlers()
+  checkDailyMaintenance()
+  const backups = createAutomaticBackups(app.getPath('userData'))
+  let backupErrorShown = false
+  const checkBackup = async (): Promise<void> => {
+    try {
+      await backups.run()
+      backupErrorShown = false
+    } catch {
+      if (!backupErrorShown) {
+        backupErrorShown = true
+        dialog.showErrorBox('Finanzas Lit', t('desktop.automaticBackupFailed'))
+      }
+    }
+  }
+  registerIpcHandlers(backups)
   createMainWindow()
-  showDueNotifications()
+  notifyAfterCommit()
+  void checkBackup()
+  const checkDailyTasks = () => {
+    updateDueItems()
+    void checkBackup()
+  }
+  const timer = setInterval(checkDailyTasks, 60_000)
+  powerMonitor.on('resume', checkDailyTasks)
+  app.on('before-quit', (event) => {
+    clearInterval(timer)
+    powerMonitor.off('resume', checkDailyTasks)
+    if (backups.pending) {
+      event.preventDefault()
+      void Promise.allSettled([backups.pending]).then(() => app.quit())
+      return
+    }
+    closeLocalDb()
+  })
 
   app.on('second-instance', () => {
     const mainWindow = BrowserWindow.getAllWindows()[0]
@@ -279,16 +353,13 @@ async function startApp(): Promise<void> {
 }
 
 void startApp().catch(() => {
+  closeLocalDb()
   console.error('No se pudo inicializar el almacenamiento local de Finanzas Lit.')
   dialog.showErrorBox(
     t('desktop.finanzasLitCouldNotStart'),
     t('desktop.localStorageCouldNotBeInitialized'),
   )
   app.quit()
-})
-
-app.on('before-quit', () => {
-  closeLocalDb()
 })
 
 app.on('window-all-closed', () => {

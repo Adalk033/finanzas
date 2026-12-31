@@ -29,7 +29,7 @@
 }
 
 .app-shell__sidebar {
-  border-right: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border-secondary);
   background: var(--color-sidebar);
   padding: var(--space-4) var(--space-3);
   display: flex;
@@ -49,10 +49,10 @@
   align-items: center;
   gap: 8px;
   align-self: flex-start;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 8px 12px;
   margin-bottom: var(--space-2);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-primary);
   background: var(--color-card);
   color: var(--color-text-secondary);
   font-size: 12px;
@@ -62,7 +62,7 @@
 .app-shell__database-pill-dot {
   width: 8px;
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-circle);
   background: var(--color-text-secondary);
   box-shadow: 0 0 0 4px var(--color-outline-soft);
 }
@@ -143,8 +143,8 @@
   grid-template-columns: minmax(160px, 0.35fr) minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
   background: var(--color-surface);
 }
 
@@ -159,16 +159,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-.nav-button {
+.nav-button,
+.card-picker__item {
   border: 1px solid transparent;
-  border-radius: 12px;
-  padding: 12px;
-  color: var(--color-text);
-  background: var(--color-card);
+  border-left-width: 3px;
+  border-radius: var(--radius-nav);
+}
+
+.nav-button {
+  padding: 10px 12px;
+  color: var(--color-nav-text);
+  background: var(--color-nav-bg);
   text-align: left;
   font: 500 14px/1 var(--font-base);
   cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -176,12 +181,27 @@
 }
 
 .nav-button:hover {
-  border-color: var(--color-border);
+  border-color: transparent;
+  background: var(--color-nav-hover);
+  color: var(--color-nav-text-active);
+}
+
+.nav-button--active,
+.card-picker__item[aria-current="true"] {
+  border-left-color: var(--color-nav-indicator);
+  background: var(--color-nav-active);
 }
 
 .nav-button--active {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
+  color: var(--color-nav-text-active);
+}
+
+.nav-button:focus-visible,
+.card-picker__item:focus-visible,
+.button.app-sidebar__new:focus-visible {
+  outline: none;
+  border-color: var(--color-action-primary);
+  box-shadow: 0 0 0 3px var(--color-nav-focus);
 }
 
 .nav-button__label {
@@ -195,7 +215,7 @@
   justify-content: center;
   min-width: 20px;
   height: 20px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 0 6px;
   font-size: 12px;
   font-weight: 600;
@@ -209,7 +229,7 @@
 }
 
 .card {
-  border: 1px solid var(--color-border);
+  border: var(--border-card);
   border-radius: var(--radius-card);
   background: var(--color-card);
   box-shadow: var(--shadow-card);
@@ -366,13 +386,28 @@
 .form-grid__input {
   min-width: 0;
   width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border: var(--border-control);
+  border-radius: var(--radius-control);
   background: var(--color-input);
   color: var(--color-text);
   font: 400 15px/1.25 var(--font-base);
   padding: 10px 12px;
-  transition: box-shadow 140ms ease, border-color 140ms ease;
+  transition: border-color 140ms ease;
+}
+
+.form-grid__input:hover:not(:disabled) {
+  border-color: var(--color-border-primary);
+}
+
+.app-sidebar__search-input,
+.card-picker__search.form-grid__input {
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius-nav);
+}
+
+.app-sidebar__search-input:focus-visible,
+.card-picker__search:focus-visible {
+  outline-offset: 3px;
 }
 
 select.form-grid__input {
@@ -396,12 +431,6 @@ textarea.form-grid__input {
   padding-top: 10px;
 }
 
-.form-grid__input:focus-visible {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px var(--color-focus-ring);
-}
-
 input[type='date'],
 input[type='month'] {
   color-scheme: dark;
@@ -417,7 +446,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
   width: 20px;
   height: 20px;
   margin: 0 4px 0 var(--space-1);
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23f3f6fa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2-2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z'/%3E%3C/svg%3E") center / 20px no-repeat;
   color: transparent;
   opacity: 0.9;
@@ -446,38 +475,66 @@ input[type='month']::-webkit-calendar-picker-indicator {
 }
 
 .button {
-  border-radius: 12px;
+  border: var(--border-control);
+  border-radius: var(--radius-control);
   padding: 12px 24px;
   font: 500 14px/1 var(--font-base);
   cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
 }
 
 .button:disabled {
   cursor: not-allowed;
   opacity: 0.7;
+  color: var(--color-text-disabled);
+  background: var(--color-control-disabled);
 }
 
 .button--primary {
-  border: 1px solid var(--color-primary-strong);
-  color: var(--color-white);
-  background: var(--color-primary-strong);
+  color: var(--color-text-inverse);
+  background: var(--color-action-primary);
+}
+
+.button--primary:hover:not(:disabled) {
+  background: var(--color-action-primary-hover);
 }
 
 .button--secondary {
-  border: 1px solid var(--color-primary);
-  color: var(--color-primary);
-  background: transparent;
+  color: var(--color-action-primary);
+  background: var(--color-control-bg);
+}
+
+.button--secondary:hover:not(:disabled) {
+  border-color: var(--color-border-primary);
+  background: var(--color-control-hover);
 }
 
 .button--danger {
-  border: 1px solid var(--color-error);
-  color: var(--color-white);
-  background: var(--color-error);
+  color: var(--color-text-on-dark);
+  background: var(--color-negative);
+}
+
+.button--danger:hover:not(:disabled) {
+  filter: brightness(1.08);
 }
 
 .message {
   margin: var(--space-2) 0 var(--space-3);
   font-size: 14px;
+}
+
+.app-shell__confirmation {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 10;
+  pointer-events: none;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-positive-border);
+  border-radius: var(--radius-card);
+  color: var(--color-positive);
+  background: var(--color-bg-panel);
+  box-shadow: var(--shadow-card);
 }
 
 .message--success {
@@ -504,7 +561,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
 
 .table th,
 .table td {
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-divider);
   text-align: left;
   padding: 12px 8px;
   font-size: 14px;
@@ -541,8 +598,8 @@ input[type='month']::-webkit-calendar-picker-indicator {
 }
 
 .group-card {
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
   background: var(--color-surface);
   padding: var(--space-2);
 }
@@ -582,7 +639,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
 
 .transaction-form__group + .transaction-form__group {
   padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border-divider);
 }
 
 .transaction-form__legend {
@@ -632,8 +689,8 @@ input[type='month']::-webkit-calendar-picker-indicator {
   align-items: flex-start;
   gap: 12px;
   padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border: var(--border-control);
+  border-radius: var(--radius-control);
   background: var(--color-input);
   color: var(--color-text);
   cursor: pointer;
@@ -670,7 +727,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
   justify-content: flex-end;
   gap: var(--space-2);
   padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border-divider);
 }
 
 @container (min-width: 640px) {
@@ -684,9 +741,9 @@ input[type='month']::-webkit-calendar-picker-indicator {
 }
 
 .mini-card {
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-surface);
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
+  background: var(--color-bg-subtle);
   padding: var(--space-3);
 }
 
@@ -725,8 +782,8 @@ input[type='month']::-webkit-calendar-picker-indicator {
 }
 
 .category-card {
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
   background: var(--color-surface);
   padding: var(--space-3);
 }
@@ -780,8 +837,8 @@ input[type='month']::-webkit-calendar-picker-indicator {
 }
 
 .summary-card {
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
   background: var(--color-surface);
   padding: var(--space-2);
 }
@@ -816,8 +873,8 @@ input[type='month']::-webkit-calendar-picker-indicator {
 }
 
 .credit-cards__empty {
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-card);
+  border: var(--border-empty);
+  border-radius: var(--radius-panel);
   padding: var(--space-5) var(--space-3);
   text-align: center;
 }
@@ -831,60 +888,12 @@ input[type='month']::-webkit-calendar-picker-indicator {
   color: var(--color-text-secondary);
 }
 
-.credit-card-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-
-.credit-card-picker__item {
-  display: grid;
-  gap: 6px;
-  min-height: 112px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  padding: var(--space-2);
-  background: color-mix(in srgb, var(--color-card) 90%, var(--color-bg));
-  color: var(--color-text);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
-}
-
-.credit-card-picker__item:hover {
-  border-color: var(--color-primary);
-  transform: translateY(-1px);
-}
-
-.credit-card-picker__item--active {
-  border-color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-card));
-  box-shadow: inset 0 0 0 1px var(--color-primary);
-}
-
-.credit-card-picker__item strong {
-  align-self: end;
-  font-size: 16px;
-}
-
-.credit-card-picker__item > span,
-.credit-card-picker__bank {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-}
-
-.credit-card-picker__item > .credit-card-picker__utilization {
-  color: var(--color-text);
-  font-weight: 600;
-}
-
 .credit-card-overview {
   display: grid;
   grid-template-columns: minmax(200px, 0.85fr) minmax(360px, 1.5fr) minmax(200px, 0.8fr);
   overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
   background: color-mix(in srgb, var(--color-primary) 8%, var(--color-card));
 }
 
@@ -947,7 +956,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
   display: grid;
   align-content: center;
   gap: var(--space-2);
-  border-left: 1px solid var(--color-border);
+  border-left: var(--border-divider);
   background: color-mix(in srgb, var(--color-bg) 44%, transparent);
 }
 
@@ -955,8 +964,8 @@ input[type='month']::-webkit-calendar-picker-indicator {
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius-pill);
   padding: 5px 10px;
   font-size: 12px;
   font-weight: 600;
@@ -967,21 +976,21 @@ input[type='month']::-webkit-calendar-picker-indicator {
 }
 
 .status-pill--success {
-  border-color: var(--color-success);
+  border-color: var(--color-positive-border);
   color: var(--color-success);
-  background: color-mix(in srgb, var(--color-success) 12%, transparent);
+  background: var(--color-positive-soft);
 }
 
 .status-pill--warning {
-  border-color: var(--color-warning);
+  border-color: var(--color-warning-border);
   color: var(--color-warning);
-  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  background: var(--color-warning-soft);
 }
 
 .status-pill--error {
-  border-color: var(--color-error);
+  border-color: var(--color-negative-border);
   color: var(--color-error);
-  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+  background: var(--color-negative-soft);
 }
 
 .credit-card-actions {
@@ -993,8 +1002,8 @@ input[type='month']::-webkit-calendar-picker-indicator {
 
 .credit-card-form-panel {
   margin-bottom: var(--space-3);
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-card);
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
   padding: var(--space-3);
   background: color-mix(in srgb, var(--color-primary) 7%, var(--color-card));
 }
@@ -1050,8 +1059,8 @@ input[type='month']::-webkit-calendar-picker-indicator {
   display: grid;
   gap: 5px;
   min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  border: var(--border-control);
+  border-radius: var(--radius-control);
   padding: 12px;
   background: color-mix(in srgb, var(--color-bg) 42%, transparent);
   color: var(--color-text);
@@ -1060,7 +1069,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
 }
 
 .payment-presets button:hover {
-  border-color: var(--color-primary);
+  border-color: var(--color-border-primary);
 }
 
 .payment-presets span {
@@ -1077,9 +1086,10 @@ input[type='month']::-webkit-calendar-picker-indicator {
 
 .credit-card-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
   overflow-x: auto;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-divider);
   margin-top: var(--space-3);
 }
 
@@ -1100,8 +1110,13 @@ input[type='month']::-webkit-calendar-picker-indicator {
   color: var(--color-text);
 }
 
+.credit-card-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
 .credit-card-tab-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding-top: var(--space-3);
 }
@@ -1110,6 +1125,38 @@ input[type='month']::-webkit-calendar-picker-indicator {
   display: grid;
   grid-template-columns: minmax(240px, 0.7fr) minmax(0, 1.3fr);
   gap: var(--space-3);
+}
+
+@container card-detail (width < 820px) {
+  .credit-card-overview {
+    grid-template-columns: minmax(0, 0.75fr) minmax(300px, 1.25fr);
+  }
+
+  .credit-card-overview__statement {
+    grid-column: 1 / -1;
+    grid-template-columns: auto repeat(2, minmax(0, 1fr));
+    align-items: center;
+    border-top: var(--border-divider);
+    border-left: 0;
+  }
+
+  .credit-card-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .credit-card-overview__identity,
+  .credit-card-overview__metrics,
+  .credit-card-overview__statement {
+    padding: var(--space-2);
+  }
+
+  .credit-card-overview__identity {
+    min-height: 144px;
+  }
+
+  .credit-card-tabs button {
+    padding-inline: 10px;
+  }
 }
 
 .credit-card-detail-list {
@@ -1122,7 +1169,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
   display: flex;
   justify-content: space-between;
   gap: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-divider);
   padding-bottom: 8px;
 }
 
@@ -1138,7 +1185,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
 
 .credit-card-statement-edit {
   margin-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border-divider);
   padding-top: var(--space-3);
 }
 
@@ -1199,22 +1246,22 @@ input[type='month']::-webkit-calendar-picker-indicator {
 
 .dashboard-commitments {
   margin-top: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border: var(--border-card);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
   padding: var(--space-3);
 }
 
 .dashboard-commitments__summary {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
 
 .dashboard-commitments__summary > div {
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
   background: var(--color-card);
   padding: var(--space-2);
 }
@@ -1224,12 +1271,22 @@ input[type='month']::-webkit-calendar-picker-indicator {
   gap: var(--space-1);
 }
 
+.dashboard-commitments__toggle {
+  justify-self: start;
+  margin-top: var(--space-2);
+}
+
+.dashboard-commitments__summary .summary-card__value {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
 .dashboard-commitment {
   display: grid;
   grid-template-columns: 80px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border-divider);
   padding-top: var(--space-1);
 }
 
@@ -1267,9 +1324,9 @@ input[type='month']::-webkit-calendar-picker-indicator {
 .dashboard-balance-evolution-periods {
   display: grid;
   gap: 4px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  background: var(--color-card);
+  border: var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-control-bg);
   padding: 4px;
 }
 
@@ -1285,7 +1342,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
 .dashboard-balance-evolution-periods button {
   min-width: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
@@ -1296,21 +1353,15 @@ input[type='month']::-webkit-calendar-picker-indicator {
 
 .dashboard-expense-periods button:hover:not(:disabled),
 .dashboard-balance-evolution-periods button:hover:not(:disabled) {
-  background: var(--color-input);
+  background: var(--color-control-hover);
   color: var(--color-text);
 }
 
 .dashboard-expense-periods .dashboard-expense-periods__item--active,
 .dashboard-balance-evolution-periods .dashboard-balance-evolution-periods__item--active {
-  background: var(--color-primary);
+  background: var(--color-control-pressed);
   box-shadow: inset 0 0 0 1px var(--color-border-primary);
-  color: var(--color-white);
-}
-
-.dashboard-expense-periods button:focus-visible,
-.dashboard-balance-evolution-periods button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  color: var(--color-text-primary);
 }
 
 .dashboard-expense-periods button:disabled,
@@ -1380,7 +1431,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
 }
 
 .reminder-form__advanced {
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border-divider);
   padding-top: var(--space-2);
 }
 
@@ -1401,8 +1452,8 @@ input[type='month']::-webkit-calendar-picker-indicator {
 }
 
 .reminders-list__empty {
-  border: 1px dashed var(--color-border);
-  border-radius: 12px;
+  border: var(--border-empty);
+  border-radius: var(--radius-panel);
   padding: var(--space-3);
   color: var(--color-text-secondary);
   text-align: center;
@@ -1412,8 +1463,8 @@ input[type='month']::-webkit-calendar-picker-indicator {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
   padding: var(--space-2);
   background: color-mix(in srgb, var(--color-card) 72%, transparent);
 }
@@ -1460,7 +1511,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
   flex-wrap: wrap;
   gap: var(--space-1);
   padding-top: var(--space-1);
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border-divider);
 }
 
 .reminder-item__actions .button:not(.action-button--icon-only) {
@@ -1476,14 +1527,14 @@ input[type='month']::-webkit-calendar-picker-indicator {
 .progress {
   width: 100%;
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-outline-soft);
   overflow: hidden;
 }
 
 .progress__bar {
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .progress__bar--success {
@@ -1501,7 +1552,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
 .badge {
   display: inline-flex;
   align-items: center;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 4px 10px;
   font-size: 12px;
   font-weight: 500;
@@ -1535,18 +1586,6 @@ input[type='month']::-webkit-calendar-picker-indicator {
     grid-template-columns: 220px 1fr;
   }
 
-  .credit-card-overview {
-    grid-template-columns: minmax(190px, 0.7fr) minmax(320px, 1.3fr);
-  }
-
-  .credit-card-overview__statement {
-    grid-column: 1 / -1;
-    grid-template-columns: auto repeat(2, minmax(0, 1fr));
-    align-items: center;
-    border-top: 1px solid var(--color-border);
-    border-left: 0;
-  }
-
   .transfers__layout {
     grid-template-columns: 1fr;
   }
@@ -1575,7 +1614,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
 
   .app-shell__sidebar {
     border-right: 0;
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border-primary);
     padding: var(--space-2);
     flex-direction: row;
     flex-wrap: wrap;
@@ -1615,12 +1654,6 @@ input[type='month']::-webkit-calendar-picker-indicator {
 @media (max-width: 768px) {
   .app-shell {
     grid-template-columns: 1fr;
-  }
-
-  .app-shell__sidebar {
-    border-right: 0;
-    border-bottom: 1px solid var(--color-border);
-    padding: var(--space-2);
   }
 
   .app-shell__content {
@@ -1794,7 +1827,6 @@ input[type='month']::-webkit-calendar-picker-indicator {
 
 /* Final theme pass: these rules intentionally live after the legacy layout rules. */
 .app-shell__sidebar {
-  border-right-color: var(--color-border-secondary);
   background: var(--color-bg-sidebar);
   padding: 28px 18px;
 }
@@ -1817,33 +1849,6 @@ input[type='month']::-webkit-calendar-picker-indicator {
   font-size: 12px;
 }
 
-.nav-button {
-  border-left: 3px solid transparent;
-  border-radius: 4px;
-  padding: 10px 12px;
-  color: var(--color-nav-text);
-  background: var(--color-nav-bg);
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
-}
-
-.nav-button:hover {
-  border-color: transparent;
-  background: var(--color-nav-hover);
-  color: var(--color-nav-text-active);
-}
-
-.nav-button--active {
-  border-color: transparent;
-  border-left-color: var(--color-nav-indicator);
-  background: var(--color-nav-active);
-  color: var(--color-nav-text-active);
-}
-
-.nav-button:focus-visible {
-  border-color: transparent;
-  border-left-color: var(--color-action-primary);
-}
-
 .nav-button__badge {
   color: var(--color-text-inverse);
   background: var(--color-warning);
@@ -1851,86 +1856,6 @@ input[type='month']::-webkit-calendar-picker-indicator {
 
 .app-shell__content {
   background: var(--color-bg-app);
-}
-
-.card {
-  border-color: var(--color-border-secondary);
-  background: var(--color-bg-panel);
-  box-shadow: var(--shadow-card);
-}
-
-.mini-card {
-  border-color: var(--color-border-subtle);
-  background: var(--color-bg-subtle);
-  box-shadow: none;
-}
-
-.form-grid__input {
-  border-color: var(--color-border-secondary);
-  border-radius: 9px;
-  background: var(--color-input-bg);
-}
-
-.form-grid__input:hover:not(:disabled) {
-  border-color: var(--color-border-primary);
-}
-
-.form-grid__input:focus-visible,
-.button:focus-visible,
-.nav-button:focus-visible,
-.dashboard-expense-periods button:focus-visible,
-.dashboard-balance-evolution-periods button:focus-visible,
-.credit-card-tabs button:focus-visible {
-  outline: none;
-  border-color: var(--color-action-primary);
-  box-shadow: 0 0 0 3px var(--color-focus-ring);
-}
-
-.button {
-  border-radius: 9px;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
-}
-
-.button--primary {
-  border-color: var(--color-action-primary);
-  color: var(--color-text-inverse);
-  background: var(--color-action-primary);
-}
-
-.button--primary:hover:not(:disabled) {
-  border-color: var(--color-action-primary-hover);
-  background: var(--color-action-primary-hover);
-}
-
-.button--secondary {
-  border-color: var(--color-border-primary);
-  color: var(--color-action-primary);
-  background: var(--color-control-bg);
-}
-
-.button--secondary:hover:not(:disabled) {
-  border-color: var(--color-action-primary);
-  background: var(--color-control-hover);
-}
-
-.button--danger {
-  border-color: var(--color-negative);
-  color: var(--color-text-on-dark);
-  background: var(--color-negative);
-}
-
-.button--danger:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-
-.button:disabled {
-  color: var(--color-text-disabled);
-  background: var(--color-control-disabled);
-}
-
-.table th,
-.table td {
-  border-bottom-color: var(--color-divider);
 }
 
 .table th {
@@ -1942,8 +1867,6 @@ input[type='month']::-webkit-calendar-picker-indicator {
 }
 
 .summary-card {
-  border-color: var(--color-border-secondary);
-  border-radius: 9px;
   background: var(--color-bg-panel-2);
   padding: 18px;
 }
@@ -2004,9 +1927,9 @@ input[type='month']::-webkit-calendar-picker-indicator {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px;
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: var(--border-card);
   border-radius: var(--radius-card);
-  background: var(--color-border-secondary);
+  background: var(--color-divider);
 }
 
 .summary-card--primary {
@@ -2033,12 +1956,18 @@ input[type='month']::-webkit-calendar-picker-indicator {
   font-size: 12px;
 }
 
+.summary-card__hint--shortfall,
+.dashboard-commitment__overdue {
+  color: var(--color-negative);
+  font-weight: 600;
+}
+
 .dashboard-secondary-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 12px;
-  border-top: 1px solid var(--color-border-subtle);
-  border-bottom: 1px solid var(--color-border-subtle);
+  border-top: var(--border-divider);
+  border-bottom: var(--border-divider);
 }
 
 .summary-card--secondary {
@@ -2049,28 +1978,12 @@ input[type='month']::-webkit-calendar-picker-indicator {
 }
 
 .summary-card--secondary + .summary-card--secondary {
-  border-left: 1px solid var(--color-border-subtle);
+  border-left: var(--border-divider);
 }
 
 .summary-card--secondary .summary-card__value {
   margin-top: 7px;
   font-size: 19px;
-}
-
-.dashboard-commitments {
-  border-color: var(--color-border-secondary);
-  border-radius: var(--radius-card);
-  background: var(--color-bg-section);
-  padding: 24px;
-}
-
-.dashboard-commitments__summary > div {
-  border-color: var(--color-border-subtle);
-  background: var(--color-bg-panel);
-}
-
-.dashboard-commitment {
-  border-top-color: var(--color-divider);
 }
 
 .dashboard-charts {
@@ -2081,27 +1994,9 @@ input[type='month']::-webkit-calendar-picker-indicator {
   padding: 20px;
 }
 
-.dashboard-expense-periods,
-.dashboard-balance-evolution-periods {
-  border-color: var(--color-border-secondary);
-  background: var(--color-control-bg);
-}
-
-.dashboard-expense-periods button:hover:not(:disabled),
-.dashboard-balance-evolution-periods button:hover:not(:disabled) {
-  background: var(--color-control-hover);
-}
-
-.dashboard-expense-periods .dashboard-expense-periods__item--active,
-.dashboard-balance-evolution-periods .dashboard-balance-evolution-periods__item--active {
-  background: var(--color-control-pressed);
-  box-shadow: inset 0 0 0 1px var(--color-border-primary);
-  color: var(--color-text-primary);
-}
-
 .recharts-default-tooltip {
   border: 1px solid var(--color-chart-tooltip-border) !important;
-  border-radius: 8px !important;
+  border-radius: var(--radius-panel) !important;
   background: var(--color-chart-tooltip-bg) !important;
   box-shadow: var(--shadow-card) !important;
 }
@@ -2125,21 +2020,6 @@ input[type='month']::-webkit-calendar-picker-indicator {
   background: var(--color-bg-hover);
 }
 
-.badge--success {
-  background: var(--color-positive-soft);
-  border-color: var(--color-positive-border);
-}
-
-.badge--warning {
-  background: var(--color-warning-soft);
-  border-color: var(--color-warning-border);
-}
-
-.badge--info {
-  background: var(--color-info-soft);
-  border-color: var(--color-info-border);
-}
-
 @media (max-width: 768px) {
   .dashboard-page {
     padding: 0 0 24px;
@@ -2151,7 +2031,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
   }
 
   .summary-card--secondary + .summary-card--secondary {
-    border-top: 1px solid var(--color-border-subtle);
+    border-top: var(--border-divider);
     border-left: 0;
   }
 
@@ -2168,8 +2048,8 @@ input[type='month']::-webkit-calendar-picker-indicator {
 }
 
 .debit-cards__empty {
-  border: 1px dashed var(--color-border-secondary);
-  border-radius: var(--radius-card);
+  border: var(--border-empty);
+  border-radius: var(--radius-panel);
   padding: var(--space-5) var(--space-3);
   text-align: center;
 }
@@ -2186,55 +2066,12 @@ input[type='month']::-webkit-calendar-picker-indicator {
   color: var(--color-text-secondary);
 }
 
-.debit-card-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-
-.debit-card-picker__item {
-  display: grid;
-  gap: 6px;
-  min-height: 112px;
-  border: 1px solid var(--color-border-secondary);
-  border-radius: var(--radius-card);
-  padding: var(--space-2);
-  background: var(--color-bg-panel-2);
-  color: var(--color-text);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
-}
-
-.debit-card-picker__item:hover {
-  border-color: var(--color-action-primary);
-  transform: translateY(-1px);
-}
-
-.debit-card-picker__item--active {
-  border-color: var(--color-action-primary);
-  background: var(--color-control-pressed);
-  box-shadow: inset 0 0 0 1px var(--color-action-primary);
-}
-
-.debit-card-picker__item strong {
-  align-self: end;
-  font-size: 16px;
-}
-
-.debit-card-picker__item > span:last-child,
-.debit-card-picker__bank {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-}
-
 .debit-card-overview {
   display: grid;
   grid-template-columns: minmax(200px, 0.9fr) minmax(230px, 0.9fr) minmax(260px, 1.2fr);
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
-  border-radius: var(--radius-card);
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
   background: var(--color-bg-subtle);
 }
 
@@ -2288,14 +2125,14 @@ input[type='month']::-webkit-calendar-picker-indicator {
   display: grid;
   align-content: center;
   gap: 12px;
-  border-left: 1px solid var(--color-border-subtle);
+  border-left: var(--border-divider);
 }
 
 .debit-card-overview__details div {
   display: flex;
   justify-content: space-between;
   gap: var(--space-2);
-  border-bottom: 1px solid var(--color-border-subtle);
+  border-bottom: var(--border-divider);
   padding-bottom: 8px;
 }
 
@@ -2303,6 +2140,24 @@ input[type='month']::-webkit-calendar-picker-indicator {
   margin: 0;
   font-size: 14px;
   text-align: right;
+}
+
+@container card-detail (width < 760px) {
+  .debit-card-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .debit-card-overview__identity {
+    min-height: 144px;
+  }
+
+  .debit-card-overview__details {
+    grid-column: 1 / -1;
+    border-top: var(--border-divider);
+    border-left: 0;
+    margin: 0;
+    padding-block: var(--space-2);
+  }
 }
 
 .debit-card-actions {
@@ -2315,8 +2170,8 @@ input[type='month']::-webkit-calendar-picker-indicator {
 .debit-card-movement-form,
 .debit-card-reconciliation {
   margin-bottom: var(--space-3);
-  border: 1px solid var(--color-border-primary);
-  border-radius: var(--radius-card);
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
   padding: var(--space-3);
   background: var(--color-bg-section);
 }
@@ -2335,7 +2190,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
 
 .debit-card-movements {
   margin-top: var(--space-4);
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: var(--border-divider);
   padding-top: var(--space-3);
 }
 
@@ -2345,8 +2200,8 @@ input[type='month']::-webkit-calendar-picker-indicator {
 
 .loan-reconciliation {
   margin-top: var(--space-3);
-  border: 1px solid var(--color-border-primary);
-  border-radius: var(--radius-card);
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
   padding: var(--space-3);
   background: var(--color-bg-section);
 }
@@ -2394,7 +2249,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
   }
 
   .debit-card-overview__details {
-    border-top: 1px solid var(--color-border-subtle);
+    border-top: var(--border-divider);
     border-left: 0;
   }
 

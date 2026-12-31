@@ -1,3 +1,14 @@
+.button.app-sidebar__new {
+  width: 100%;
+  border-color: var(--color-action-primary);
+  border-radius: var(--radius-nav-action);
+  font-size: 13px;
+}
+
+.app-sidebar__new:hover:enabled {
+  border-color: var(--color-action-primary-hover);
+}
+
 .app-sidebar__search {
   display: grid;
   gap: var(--space-1);
@@ -14,12 +25,15 @@
   width: 100%;
   min-width: 0;
   padding: 10px;
-  border: 1px solid var(--color-border-primary);
-  border-radius: 4px;
   background: var(--color-input-bg);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 12px;
+}
+
+.app-sidebar__text-action:focus-visible,
+.nav-group__toggle:focus-visible {
+  outline-offset: 3px;
 }
 
 .app-sidebar__search-input::placeholder {
@@ -54,7 +68,7 @@
 .app-sidebar__error {
   padding: var(--space-1);
   border: 1px solid var(--color-negative-border);
-  border-radius: 4px;
+  border-radius: var(--radius-nav);
   color: var(--color-negative);
   background: var(--color-negative-soft);
 }
@@ -135,13 +149,6 @@
   display: block;
   flex: 1;
   min-width: 0;
-}
-
-.app-sidebar__search-input:focus-visible,
-.app-sidebar__text-action:focus-visible,
-.nav-group__toggle:focus-visible {
-  outline: 2px solid var(--color-action-primary);
-  outline-offset: 3px;
 }
 
 @media (max-width: 1024px) {

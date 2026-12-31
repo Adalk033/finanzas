@@ -8,6 +8,7 @@ export type LocalRequestPayload = {
 }
 
 export type LocalDatabaseBridge = {
+  onDailyMaintenance: (callback: () => void) => () => void
   request: (payload: LocalRequestPayload) => Promise<ApiResponse<unknown>>
   getInfo: () => Promise<DatabaseInfo>
   backup: () => Promise<FileActionResult>

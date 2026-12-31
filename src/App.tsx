@@ -1,10 +1,12 @@
 import { t } from './i18n/catalog'
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useEffect, useEffectEvent, useState } from 'react'
 import './App.css'
 import { AppSidebar } from './components/AppSidebar'
 import { Loader } from './components/Loader'
+import { TransactionDialog } from './components/TransactionDialog'
 import { useAppControllers } from './hooks/useAppControllers'
 
+const CalendarSection = lazy(() => import('./components/sections/CalendarSection').then((module) => ({ default: module.CalendarSection })))
 const DashboardSection = lazy(() => import('./components/sections/DashboardSection').then((module) => ({ default: module.DashboardSection })))
 const SettingsSection = lazy(() => import('./components/sections/SettingsSection').then((module) => ({ default: module.SettingsSection })))
 const BanksSection = lazy(() => import('./components/sections/BanksSection').then((module) => ({ default: module.BanksSection })))
@@ -28,8 +30,10 @@ export function App() {
     hasConfig,
     activeSection,
     handleSectionChange,
+    refreshActiveSection,
     isSectionLoading,
     databaseController,
+    calendarController,
     dashboardController,
     instrumentsController,
     banksController,
@@ -50,6 +54,32 @@ export function App() {
     familyExpensesController,
   } = useAppControllers()
 
+  const [showConfirmation, setShowConfirmation] = useState(false)
+  useEffect(() => {
+    if (!showConfirmation) return
+    const timer = window.setTimeout(() => setShowConfirmation(false), 3000)
+    return () => window.clearTimeout(timer)
+  }, [showConfirmation])
+
+  const openTransaction = () => {
+    setShowConfirmation(false)
+    transactionsController.openTransaction()
+  }
+
+  const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey ||
+        event.key.toLowerCase() !== 'n' || event.isComposing || event.defaultPrevented) return
+    event.preventDefault()
+    if (event.repeat || !hasConfig || isSectionLoading || document.querySelector('dialog[open]')) return
+    openTransaction()
+  })
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => handleShortcut(event)
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   if (databaseController.isLoading) {
     return (
       <main className="settings-screen settings-screen--centered">
@@ -64,14 +94,32 @@ export function App() {
         activeSection={activeSection}
         pendingRemindersCount={remindersController.pendingRemindersCount}
         databaseStatus={databaseController.status}
+        onNewTransaction={openTransaction}
+        canCreateTransaction={hasConfig && !isSectionLoading}
         onSectionChange={handleSectionChange}
       />
 
+      {transactionsController.isEditorOpen && (
+        <TransactionDialog
+          controller={transactionsController}
+          instruments={instrumentsController.instruments}
+          categories={categoriesController.categories}
+          onSaved={(another) => {
+            refreshActiveSection()
+            setShowConfirmation(!another && activeSection !== 'transactions')
+          }}
+        />
+      )}
+
       <section className="app-shell__content">
+        {showConfirmation && <p role="status" className="app-shell__confirmation">{t('feedback.transactionCreatedSuccessfully')}</p>}
         {isSectionLoading && <Loader />}
         <Suspense
           fallback={<Loader />}
         >
+          {activeSection === 'calendar' && (
+            <CalendarSection {...calendarController} />
+          )}
           {activeSection === 'dashboard' ? (
             <DashboardSection
               hasConfig={hasConfig}
@@ -252,8 +300,6 @@ export function App() {
               hasConfig={hasConfig}
               instruments={instrumentsController.instruments}
               categories={categoriesController.categories}
-              transactionForm={transactionsController.transactionForm}
-              editingTransactionId={transactionsController.editingTransactionId}
               cardPaymentForm={transactionsController.cardPaymentForm}
               cardPaymentMessage={transactionsController.cardPaymentMessage}
               cardPaymentError={transactionsController.cardPaymentError}
@@ -261,26 +307,19 @@ export function App() {
               compatibleCardPaymentSources={transactionsController.compatibleCardPaymentSources}
               selectedCardPaymentCardId={transactionsController.selectedCardPaymentCardId}
               selectedCardPaymentSourceId={transactionsController.selectedCardPaymentSourceId}
-              selectedTransactionInstrumentId={transactionsController.selectedTransactionInstrumentId}
-              selectedTransactionCategoryId={transactionsController.selectedTransactionCategoryId}
-              selectedTransactionInstrument={transactionsController.selectedTransactionInstrument}
-              transactionSubcategoryOptions={transactionsController.transactionSubcategoryOptions}
               transactionFilters={transactionsController.transactionFilters}
               transactionSearch={transactionsController.transactionSearch}
-              excludeFromBalance={transactionsController.excludeFromBalance}
               transactions={transactionsController.transactions}
               activeMsiTransactions={transactionsController.activeMsiTransactions}
               transactionPagination={transactionsController.transactionPagination}
               isTransactionsLoading={transactionsController.isTransactionsLoading}
               transactionError={transactionsController.transactionError}
               transactionMessage={transactionsController.transactionMessage}
-              onTransactionFormChange={transactionsController.setTransactionForm}
               onCardPaymentFormChange={transactionsController.setCardPaymentForm}
               onCardPaymentDestinationChange={transactionsController.handleCardPaymentDestinationChange}
               onCardPaymentSubmit={transactionsController.handleCardPaymentSubmit}
               onResetCardPayment={transactionsController.resetCardPaymentForm}
-              onTransactionTypeChange={transactionsController.handleTransactionTypeChange}
-              onTransactionSubmit={transactionsController.handleTransactionSubmit}
+              onNewTransaction={transactionsController.openTransaction}
               onTransactionEdit={transactionsController.startTransactionEdit}
               onDuplicateTransactionToFamily={async (transaction) => {
                 const msiNote = transaction.isMsi ? t('app.copyInstallmentNote') : ''
@@ -293,10 +332,8 @@ export function App() {
                   void transactionsController.handleTransactionDelete(transactionId)
                 }
               }}
-              onResetTransactionForm={transactionsController.resetTransactionForm}
               onApplyFilters={transactionsController.applyTransactionFilters}
               onSearchChange={transactionsController.handleTransactionSearchChange}
-              onExcludeFromBalanceChange={transactionsController.setExcludeFromBalance}
               onPageChange={transactionsController.changeTransactionPage}
               onReload={() => {
                 void transactionsController.loadTransactions()
@@ -309,7 +346,7 @@ export function App() {
               hasConfig={hasConfig}
               creditCardInstruments={creditCardsController.creditCardInstruments}
               paymentSourceInstruments={creditCardsController.paymentSourceInstruments}
-              selectedCardId={creditCardsController.selectedCardId}
+              pendingStatements={creditCardsController.pendingStatements}
               selectedCard={creditCardsController.selectedCard}
               currentStatement={creditCardsController.currentStatement}
               selectedCardStatements={creditCardsController.selectedCardStatements}
@@ -352,6 +389,7 @@ export function App() {
               onCancelStatementUpdate={creditCardsController.resetStatementUpdateForm}
               onReload={() => {
                 void Promise.all([
+                  instrumentsController.loadInstruments(),
                   creditCardsController.loadStatements(),
                   creditCardsController.loadTransfers(),
                   creditCardsController.loadCardMovements(),
@@ -369,7 +407,6 @@ export function App() {
             <DebitCardsSection
               hasConfig={hasConfig}
               debitCardInstruments={debitCardsController.debitCardInstruments}
-              selectedDebitCardId={debitCardsController.selectedDebitCardId}
               selectedDebitCard={debitCardsController.selectedDebitCard}
               debitCardMovements={debitCardsController.debitCardMovements}
               movementForm={debitCardsController.debitCardMovementForm}

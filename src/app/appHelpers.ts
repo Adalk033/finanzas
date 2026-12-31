@@ -39,6 +39,7 @@ import type {
 
 export type AppSection =
   | 'dashboard'
+  | 'calendar'
   | 'settings'
   | 'banks'
   | 'instruments'
@@ -56,12 +57,15 @@ export type AppSection =
   | 'familyDashboard'
   | 'familyExpenses'
 
-const currentDate = new Date()
-const TODAY_ISO = [
-  currentDate.getFullYear(),
-  String(currentDate.getMonth() + 1).padStart(2, '0'),
-  String(currentDate.getDate()).padStart(2, '0'),
-].join('-')
+export function localDateInputValue(currentDate = new Date()): string {
+  return [
+    currentDate.getFullYear(),
+    String(currentDate.getMonth() + 1).padStart(2, '0'),
+    String(currentDate.getDate()).padStart(2, '0'),
+  ].join('-')
+}
+
+const TODAY_ISO = localDateInputValue()
 export const CURRENT_MONTH_ISO = TODAY_ISO.slice(0, 7)
 
 export const EMPTY_BANK_FORM: BankInput = {
@@ -323,6 +327,11 @@ export const EMPTY_DASHBOARD_SUMMARY: DashboardSummary = {
 }
 
 export const EMPTY_DASHBOARD_UPCOMING_COMMITMENTS = {
+  throughDate: '',
+  liquidBalance: 0,
+  reservedSavings: 0,
+  spendableToday: 0,
+  shortfall: 0,
   total: 0,
   availableAfterCommitments: 0,
   items: [],
@@ -415,6 +424,17 @@ export function formatCurrency(amount: number | null): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount)
+}
+
+export function normalizeSearch(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase(getLocale())
+    .replace(/[^a-z0-9]+/g, ' ').trim()
+}
+
+const utilizationFormatter = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 })
+
+export function formatCreditUtilization(value: number | null): string {
+  return value === null ? t('common.noLimitSet') : t('creditCards.used', { p0: utilizationFormatter.format(value) })
 }
 
 export function formatIsoDate(value: string | null | undefined): string {

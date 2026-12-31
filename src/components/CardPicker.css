@@ -1,0 +1,270 @@
+.card.credit-cards,
+.card.debit-cards {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--space-3);
+}
+
+.card-workspace {
+  flex: 1;
+  display: grid;
+  grid-template-columns: clamp(240px, 19vw, 280px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.card-workspace__scroll {
+  overflow-y: auto;
+  padding-right: var(--space-1);
+}
+
+.card-workspace__detail {
+  container: card-detail / inline-size;
+  overflow-wrap: anywhere;
+}
+
+.card-picker {
+  min-height: 0;
+  border-right: var(--border-divider);
+  padding-right: var(--space-2);
+}
+
+.card-picker__toggle {
+  display: none;
+}
+
+.card-picker__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+
+.card-picker__header,
+.card-picker__line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.card-picker__header {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.card-picker__header span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-picker__search.form-grid__input {
+  flex-shrink: 0;
+  font-size: 13px;
+  padding-inline: 10px;
+  color-scheme: dark;
+}
+
+.card-picker__list {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Leave room for the same focus halo as the sidebar without moving the rows. */
+  padding: 3px 4px 3px 3px;
+  margin: -3px 0 -3px -3px;
+  scroll-padding-block: 3px;
+}
+
+.card-picker__item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--color-bg-section);
+  font: 12px/1.35 var(--font-base);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.card-picker__item + .card-picker__item {
+  margin-top: var(--space-1);
+}
+
+.card-picker__item[aria-current="false"]:hover {
+  background: var(--color-nav-hover);
+}
+
+.card-picker__text {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.card-picker__line > :last-child {
+  flex-shrink: 0;
+}
+
+.card-picker__name,
+.card-picker__amount {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.card-picker__amount {
+  font-size: 14px;
+}
+
+.card-picker__line--balance {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.card-picker__usage {
+  width: 0;
+  flex: 1;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  appearance: none;
+}
+
+.card-picker__usage::-webkit-progress-bar {
+  background: var(--color-border-primary);
+}
+
+.card-picker__usage::-webkit-progress-value {
+  background: var(--color-credit);
+}
+
+.card-picker__status {
+  color: var(--color-positive);
+}
+
+.card-picker__empty {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  padding: var(--space-2) 0;
+}
+
+@media (width <= 1220px) {
+  .card-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-2);
+    position: relative;
+  }
+
+  .card-picker {
+    border: 0;
+    padding: 0;
+  }
+
+  .card-picker__toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px var(--space-2);
+    border: var(--border-control);
+    border-radius: var(--radius-control);
+    background: var(--color-control-bg);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    font: 14px var(--font-base);
+  }
+
+  .card-picker__toggle:hover,
+  .card-picker__toggle[aria-expanded="true"] {
+    border-color: var(--color-border-primary);
+    background: var(--color-control-hover);
+  }
+
+  .card-picker__toggle span {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: var(--color-text-secondary);
+  }
+
+  .card-picker__toggle::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .card-picker__toggle[aria-expanded="true"]::after {
+    transform: translateY(2px) rotate(225deg);
+  }
+
+  .card-picker__toggle[aria-expanded="false"] + .card-picker__panel {
+    display: none;
+  }
+
+  .card-picker__panel {
+    position: absolute;
+    inset: 52px 0 auto;
+    z-index: 2;
+    height: auto;
+    max-height: min(55svh, 100% - 52px);
+    padding: var(--space-2);
+    border: var(--border-overlay);
+    border-radius: var(--radius-card);
+    background: var(--color-bg-panel);
+    box-shadow: var(--shadow-card);
+  }
+
+  .card-picker__list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .card-picker__item {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-3);
+    align-items: center;
+  }
+
+  .card-picker__line:first-child,
+  .card-picker__name {
+    grid-column: 1;
+  }
+
+  .card-picker__line--balance {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .card-picker__item + .card-picker__item {
+    margin-top: 0;
+  }
+
+  .card-picker__empty {
+    grid-column: 1 / -1;
+    justify-items: center;
+  }
+}
+
+@media (width <= 1024px) {
+  .card.credit-cards,
+  .card.debit-cards {
+    height: auto;
+  }
+
+  .card-workspace__scroll {
+    overflow: visible;
+    padding: 0;
+  }
+}

@@ -4,11 +4,12 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import { mock } from 'node:test'
 import Database from 'better-sqlite3'
+import { createAutomaticBackups } from '../electron/automatic-backups.js'
 import { filterNavigationGroups, getNavigationGroups } from '../src/app/navigation.js'
 import { getLanguage, isLanguage, setLanguage, t } from '../src/i18n/catalog.js'
 import { loadLanguage, saveLanguage } from '../electron/language-preference.js'
 import { SIDEBAR_GROUP_IDS, type SidebarPreferences } from '../src/types/navigation.js'
-import type { DashboardCashFlowPoint, FinancialInstrument } from '../src/types/domain.js'
+import type { DashboardCashFlowPoint, DashboardFutureExpensePoint, DashboardUpcomingCommitments, FinancialInstrument } from '../src/types/domain.js'
 import {
   backupLocalDb,
   closeLocalDb,
@@ -17,9 +18,11 @@ import {
   restoreLocalDb,
 } from '../electron/local-db.js'
 import {
+  createDailyMaintenanceCheck,
   exportTransactionsCsv,
   handleLocalRequest,
   importTransactionsCsv,
+  runLocalMaintenance,
 } from '../electron/local-service.js'
 
 const tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'finanzas-lit-'))
@@ -190,7 +193,8 @@ try {
   assert.equal(t('generated.cardPayment', { name: 'Cuenta personal' }), 'Pago de tarjeta: Cuenta personal')
   const navGroups = getNavigationGroups()
   assert.deepEqual(navGroups.map((group) => group.id), [...SIDEBAR_GROUP_IDS])
-  assert.equal(navGroups.flatMap((group) => group.items).length, 17)
+  assert.equal(navGroups.flatMap((group) => group.items).length, 18)
+  assert.deepEqual(matchingSections('calendario financiero'), ['calendar'])
   assert.deepEqual(filterNavigationGroups('   '), navGroups)
   assert.deepEqual(matchingSections('RÉSPALDO'), ['settings'])
   assert.deepEqual(matchingSections('respal'), ['settings'])
@@ -1858,12 +1862,338 @@ try {
     name: 'Banco posterior al respaldo',
     isActive: true,
   })
-  restoreLocalDb(backupPath)
+  const originalDb = getDatabase()
+  const invalidPath = path.join(tempDirectory, 'invalid.sqlite')
+  for (const change of [
+    "UPDATE app_metadata SET value = '9' WHERE key = 'schema_version'",
+    "UPDATE app_metadata SET value = 'invalid' WHERE key = 'schema_version'",
+    'UPDATE transactions SET instrument_id = 9999999',
+    'ALTER TABLE transactions DROP COLUMN msi_remaining',
+  ]) {
+    fs.copyFileSync(backupPath, invalidPath)
+    const invalid = new Database(invalidPath)
+    invalid.pragma('foreign_keys = OFF')
+    invalid.exec(change)
+    invalid.close()
+    assert.throws(() => restoreLocalDb(invalidPath))
+    assert.equal(getDatabase(), originalDb)
+    assert.deepEqual(request('/instruments'), balancesBeforeSidebarChange)
+  }
+  assert.throws(() => restoreLocalDb(databasePath))
+  assert.throws(() => restoreLocalDb(backupPath, () => { throw new Error('maintenance failed') }))
+  assert.equal(getDatabase(), originalDb)
+  assert.equal(fs.readdirSync(tempDirectory).some((file) => file.includes('.before-restore-')), false)
+  restoreLocalDb(backupPath, runLocalMaintenance)
+  assert.deepEqual(getDatabase().pragma('foreign_key_check'), [])
+  assert.deepEqual(request('/instruments'), balancesBeforeSidebarChange)
   assert.deepEqual(request<SidebarPreferences>('/sidebar/preferences'), sidebarBeforeBackup)
   const restoredBanks = request<Array<{ name: string }>>('/banks')
   assert.equal(restoredBanks.some((item) => item.name === 'Banco posterior al respaldo'), false)
+  const safetyName = fs.readdirSync(tempDirectory).find((file) => file.includes('.before-restore-'))
+  assert.ok(safetyName)
+  const safety = new Database(path.join(tempDirectory, safetyName), { readonly: true })
+  try {
+    assert.ok(safety.prepare('SELECT id FROM banks WHERE name = ?').get('Banco posterior al respaldo'))
+    assert.deepEqual(safety.pragma('foreign_key_check'), [])
+  } finally {
+    safety.close()
+  }
+
+  mock.timers.tick(1000)
+  const legacy = new Database(backupPath)
+  try {
+    legacy.pragma('journal_mode = WAL')
+    legacy.pragma('wal_autocheckpoint = 0')
+    legacy.exec(`
+      UPDATE app_metadata SET value = '7' WHERE key = 'schema_version';
+      ALTER TABLE transfers DROP COLUMN requested_statement_id;
+      INSERT INTO banks (name) VALUES ('Cambio en WAL');
+    `)
+    assert.ok(fs.statSync(`${backupPath}-wal`).size > 0)
+    restoreLocalDb(backupPath, runLocalMaintenance)
+    assert.ok(getDatabase().prepare('SELECT id FROM banks WHERE name = ?').get('Cambio en WAL'))
+    const version = "SELECT value FROM app_metadata WHERE key = 'schema_version'"
+    assert.equal(getDatabase().prepare(version).pluck().get(), '8')
+    assert.equal(legacy.prepare(version).pluck().get(), '7')
+    assert.deepEqual(request('/instruments'), balancesBeforeSidebarChange)
+  } finally {
+    legacy.close()
+  }
+  closeLocalDb()
+  initializeLocalDb(path.join(tempDirectory, 'available-funds.sqlite'))
+  verifyAvailableFunds()
+  closeLocalDb()
+  initializeLocalDb(path.join(tempDirectory, 'integrity.sqlite'))
+  verifyMovementIntegrity()
+  await verifyAutomaticBackups()
 } finally {
   mock.timers.reset()
   closeLocalDb()
   fs.rmSync(tempDirectory, { recursive: true, force: true })
+}
+
+function verifyAvailableFunds(): void {
+  const funds = () => request<DashboardUpcomingCommitments>('/dashboard/upcoming-commitments')
+  assert.equal(funds().spendableToday, 0)
+  assert.equal(funds().shortfall, 0)
+  const bank = request<{ id: number }>('/banks', 'POST', { name: 'Banco' })
+  const instrument = (name: string, type: string, options: Record<string, unknown>) =>
+    request<{ id: number }>('/instruments', 'POST', { name, type, bankId: bank.id, currencyId: 1, ...options }).id
+  const account = instrument('Principal', 'account', { currentAmount: 1000.10 })
+  const linked = instrument('Vinculada', 'debit_card', { linkedAccountId: account })
+  instrument('Débito', 'debit_card', { currentAmount: 50.01 })
+  instrument('Archivada', 'account', { currentAmount: 5000, isActive: false })
+  const card = instrument('Crédito', 'credit_card', { creditLimit: 5000, cutOffDay: 25, paymentDueDay: 5 })
+  const common = { currencyId: 1, instrumentId: account }
+  request('/recurring-incomes', 'POST', {
+    ...common, name: 'Ingreso futuro', amount: 9000, frequency: 'monthly', paymentDay: 25, nextPayment: '2026-07-25',
+  })
+  assert.equal(funds().liquidBalance, 1050.11)
+  assert.equal(funds().spendableToday, 1050.11)
+  const goal = { targetAmount: 500, currentAmount: 100.05 }
+  request('/savings-goals', 'POST', { ...goal, name: 'Reserva', instrumentId: linked })
+  request('/savings-goals', 'POST', { ...goal, name: 'Externa' })
+  request('/savings-goals', 'POST', { ...goal, name: 'Inactiva', instrumentId: account, isActive: false })
+  request('/subscriptions', 'POST', {
+    ...common, name: 'Semanal', billingCycle: 'weekly', amount: 10.01, nextBilling: '2026-07-20',
+  })
+  request('/subscriptions', 'POST', {
+    ...common, name: 'Fuera del periodo', billingCycle: 'monthly', amount: 999, nextBilling: '2026-08-18',
+  })
+  const weekly = funds()
+  assert.equal(weekly.throughDate, '2026-08-17')
+  assert.equal(weekly.reservedSavings, 100.05)
+  assert.equal(weekly.total, 50.05)
+  assert.equal(weekly.spendableToday, 900.01)
+  assert.equal(new Set(weekly.items.map((item) => item.id)).size, 5)
+
+  const rent = request<{ id: number }>('/fixed-expenses', 'POST', {
+    ...common, name: 'Renta', paymentDay: 10, estimatedAmount: 100.02, isVariable: false,
+  })
+  assert.equal(funds().spendableToday, 699.97)
+  request(`/fixed-expenses/${rent.id}/payments`, 'POST', {
+    amount: 40.02, periodMonth: 7, periodYear: 2026, paymentDate: '2026-07-10', isPaid: true,
+  })
+  assert.equal(funds().items.find((item) => item.overdue)?.amount, 60)
+  assert.equal(funds().spendableToday, 699.97)
+  const loan = {
+    ...common, originalAmount: 120.02, annualRate: 0, totalInstallments: 2, paymentType: 'variable',
+    startDate: '2026-07-17', paymentDay: 17,
+  }
+  request('/loans', 'POST', { ...loan, name: 'Nómina', affectsInstrumentBalance: false })
+  assert.equal(funds().spendableToday, 699.97)
+  const debt = request<{ id: number }>('/loans', 'POST', { ...loan, name: 'Préstamo' })
+  assert.equal(funds().spendableToday, 579.95)
+  request(`/loans/${debt.id}/payments/1/pay`, 'POST', { paidDate: '2026-07-18' })
+  assert.equal(funds().spendableToday, 579.95)
+
+  const purchase = { currencyId: 1, instrumentId: card, type: 'expense', transactionDate: '2026-07-18' }
+  request('/transactions', 'POST', { ...purchase, amount: 600, isMsi: true, msiMonths: 6 })
+  request('/transactions', 'POST', { ...purchase, amount: 25 })
+  const changes = () => getDatabase().prepare('SELECT total_changes()').pluck().get()
+  const before = changes()
+  assert.equal(funds().items.find((item) => item.estimated)?.amount, 125)
+  assert.equal(funds().spendableToday, 454.95)
+  assert.equal(changes(), before)
+  request('/transfers', 'POST', {
+    sourceInstrumentId: account, destinationInstrumentId: card, currencyId: 1,
+    type: 'card_payment', amount: 30.50, transferDate: '2026-07-18',
+  })
+  assert.equal(funds().items.find((item) => item.estimated)?.amount, 94.50)
+  assert.equal(funds().spendableToday, 454.95)
+  const beforeProjection = changes()
+  const forecast = request<DashboardFutureExpensePoint[]>('/dashboard/charts/future-expenses')
+  assert.equal(changes(), beforeProjection)
+  assert.equal(forecast.length, 12)
+  assert.equal(forecast[0].start, '2026-07-01')
+  assert.equal(forecast[11].start, '2027-06-01')
+  assert.equal(forecast[7].days.length, 28)
+  assert.equal(forecast[0].days[16].closingBalance, null)
+  assert.equal(forecast[0].days[17].payments, 60)
+  assert.equal(forecast[0].days[17].entries.some((entry) => entry.overdue && entry.date === '2026-07-10'), true)
+  assert.equal(forecast[0].days[24].income, 9000)
+  assert.equal(forecast[0].subscriptions, 20.02)
+  assert.equal(forecast[0].loanPayments, 0)
+  assert.equal(forecast[0].projectedAvailable, 9839.56)
+  assert.equal(forecast[1].loanPayments, 60.01)
+  assert.equal(forecast[1].creditCardPayments, 94.50)
+  assert.equal(forecast[2].creditCardPayments, 100)
+  assert.equal(forecast[6].creditCardPayments, 100)
+  assert.equal(forecast[7].creditCardPayments, 0)
+  let balance = Math.round(funds().liquidBalance * 100)
+  for (const month of forecast) {
+    balance += Math.round(month.recurringIncome * 100) - Math.round(month.total * 100)
+    assert.equal(month.projectedAvailable, balance / 100)
+    assert.equal(month.days.at(-1)?.closingBalance, balance / 100)
+  }
+  request('/statements', 'POST', { instrumentId: card, cutOffDate: '2026-07-24' })
+  const afterCut = funds()
+  assert.equal(afterCut.items.filter((item) => item.type === 'card_payment').length, 1)
+  assert.equal(afterCut.items.some((item) => item.estimated), false)
+  assert.equal(afterCut.spendableToday, 454.95)
+  const statement = request<Array<{ id: number; cutOffDate: string }>>(`/statements?instrument_id=${card}`)
+    .find((item) => item.cutOffDate === '2026-07-24')
+  assert.ok(statement)
+  request(`/statements/${statement.id}`, 'PUT', { paymentDueDate: '2026-08-18' })
+  assert.equal(funds().spendableToday, 549.45)
+  request(`/statements/${statement.id}`, 'PUT', { paymentDueDate: '2026-08-05' })
+  request('/transactions', 'POST', { ...purchase, instrumentId: account, amount: 500 })
+  assert.equal(funds().spendableToday, 0)
+  assert.equal(funds().shortfall, 45.05)
+}
+
+async function verifyAutomaticBackups(): Promise<void> {
+  const profile = path.join(tempDirectory, 'profile')
+  const backups = createAutomaticBackups(profile)
+  const directory = path.join(profile, 'backups')
+  assert.equal(backups.directory, directory)
+  const dailyFiles = () => fs.readdirSync(directory).filter((name) => name.endsWith('.sqlite') &&
+    name.startsWith('finanzas-lit-auto-')).sort()
+  const balances = request('/instruments')
+  const first = backups.run()
+  assert.equal(backups.run(), first)
+  await first
+  assert.equal(backups.pending, undefined)
+  const firstName = 'finanzas-lit-auto-2026-07-19.sqlite'
+  assert.deepEqual(dailyFiles(), [firstName])
+  const firstPath = path.join(directory, firstName)
+  assert.equal(backups.isReservedPath(firstPath), true)
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(directory).mode & 0o777, 0o700)
+    assert.equal(fs.statSync(firstPath).mode & 0o777, 0o600)
+  }
+  request('/banks', 'POST', { name: 'Después del respaldo diario' })
+  await backups.run()
+  await createAutomaticBackups(profile).run()
+  assert.deepEqual(dailyFiles(), [firstName])
+  restoreLocalDb(firstPath, runLocalMaintenance)
+  assert.deepEqual(request('/instruments'), balances)
+  assert.equal(request<Array<{ name: string }>>('/banks').some((bank) => bank.name === 'Después del respaldo diario'), false)
+
+  const manual = path.join(directory, 'finanzas-lit-2026-07-19.sqlite')
+  assert.equal(backups.isReservedPath(manual), false)
+  const safety = path.join(directory, 'finanzas.sqlite.before-restore-2026-07-19')
+  fs.copyFileSync(firstPath, manual)
+  fs.copyFileSync(firstPath, safety)
+  for (let day = 0; day < 29; day++) {
+    mock.timers.tick(86_400_000)
+    await backups.run()
+  }
+  assert.equal(dailyFiles().length, 30)
+  mock.timers.tick(86_400_000)
+  const finalName = 'finanzas-lit-auto-2026-08-18.sqlite'
+  const blocked = path.join(directory, finalName)
+  fs.mkdirSync(blocked)
+  await assert.rejects(backups.run())
+  assert.equal(fs.existsSync(firstPath), true)
+  assert.equal(backups.pending, undefined)
+  fs.rmdirSync(blocked)
+  const db = getDatabase()
+  db.pragma('foreign_keys = OFF')
+  try {
+    db.prepare('UPDATE financial_instruments SET bank_id = ?').run(999999)
+  } finally {
+    db.pragma('foreign_keys = ON')
+  }
+  await assert.rejects(backups.run())
+  assert.equal(fs.existsSync(blocked), false)
+  assert.equal(fs.existsSync(firstPath), true)
+  db.exec('UPDATE financial_instruments SET bank_id = (SELECT MIN(id) FROM banks)')
+  await backups.run()
+  assert.equal(dailyFiles().length, 30)
+  assert.equal(dailyFiles().at(-1), finalName)
+  assert.equal(fs.existsSync(firstPath), false)
+  assert.equal(fs.existsSync(manual), true)
+  assert.equal(fs.existsSync(safety), true)
+  assert.equal(fs.readdirSync(directory).some((name) => name.startsWith('.pending-')), false)
+}
+
+function verifyMovementIntegrity(): void {
+  const db = getDatabase()
+  const bank = request<{ id: number }>('/banks', 'POST', { name: 'Banco de prueba' })
+  const base = { bankId: bank.id, currencyId: 1, isActive: true }
+  const account = request<{ id: number }>('/instruments', 'POST', {
+    ...base, name: 'Cuenta', type: 'account', currentAmount: 1000,
+  })
+  const card = request<{ id: number }>('/instruments', 'POST', {
+    ...base, name: 'Crédito', type: 'credit_card', currentBalance: 0, creditLimit: 5000,
+    cutOffDay: 15, paymentDueDay: 5,
+  })
+  const balance = () => db.prepare('SELECT current_amount_cents FROM financial_instruments WHERE id = ?')
+    .pluck().get(account.id)
+  const debt = () => db.prepare('SELECT current_balance_cents FROM financial_instruments WHERE id = ?')
+    .pluck().get(card.id)
+  const csv = [
+    'date,type,amount,instrument_id,description,notes,affects_balance',
+    `2026-07-18,expense,30,${account.id},Café,Personal,1`,
+    `2026-07-18,expense,30,${account.id},Café,Personal,1`,
+    `2026-07-18,expense,30,${account.id},Café,Trabajo,1`,
+    `2026-07-18,expense,30,${account.id},Café,Trabajo,0`,
+  ].join('\n')
+  assert.deepEqual(importTransactionsCsv(csv), { imported: 4, skipped: 0 })
+  assert.equal(balance(), 91000)
+  assert.deepEqual(importTransactionsCsv(csv), { imported: 0, skipped: 4 })
+  assert.deepEqual(importTransactionsCsv(csv + '\n' + csv.split('\n')[1]), { imported: 1, skipped: 4 })
+  assert.equal(balance(), 88000)
+
+  const purchase = request<{ id: number }>('/transactions', 'POST', {
+    instrumentId: card.id, currencyId: 1, type: 'expense', amount: 123.45,
+    transactionDate: '2026-06-20', description: 'Compra, "especial"', isMsi: true, msiMonths: 5,
+  })
+  const exported = exportTransactionsCsv()
+  request(`/transactions/${purchase.id}`, 'DELETE')
+  assert.equal(debt(), 0)
+  assert.equal(importTransactionsCsv(exported).imported, 1)
+  assert.equal(debt(), 12345)
+  assert.deepEqual(db.prepare(`
+    SELECT msi_months, msi_monthly_amount_cents, msi_start_date, msi_remaining
+    FROM transactions WHERE instrument_id = ? AND is_msi = 1
+  `).get(card.id), {
+    msi_months: 5, msi_monthly_amount_cents: 2469, msi_start_date: '2026-07-15', msi_remaining: 4,
+  })
+  assert.equal(importTransactionsCsv(exported).imported, 0)
+  assert.equal(debt(), 12345)
+  for (const invalid of [`${account.id},1,5`, `${card.id},1,1`, `${card.id},0,3`, `${card.id},2,4`]) {
+    assert.throws(() => importTransactionsCsv([
+      'date,type,amount,instrument_id,is_msi,msi_months',
+      `2026-07-18,income,10,${account.id},0,`,
+      `2026-07-18,expense,100,${invalid}`,
+    ].join('\n')))
+    assert.equal(balance(), 88000)
+    assert.equal(debt(), 12345)
+  }
+
+  const common = { instrumentId: account.id, currencyId: 1, isActive: true }
+  request('/subscriptions', 'POST', {
+    ...common, name: 'Servicio', amount: 20, billingCycle: 'monthly', billingDay: 19, nextBilling: '2026-07-19',
+  })
+  request('/recurring-incomes', 'POST', {
+    ...common, name: 'Ingreso', amount: 50, frequency: 'monthly', paymentDay: 19, nextPayment: '2026-07-19',
+  })
+  const checkDay = createDailyMaintenanceCheck()
+  assert.equal(checkDay(), true)
+  assert.equal(checkDay(), false)
+  assert.equal(balance(), 88000)
+  mock.timers.tick(86_400_000)
+  db.exec(`
+    CREATE TEMP TRIGGER fail_income BEFORE INSERT ON transactions
+    WHEN NEW.source_type = 'recurring_income'
+    BEGIN SELECT RAISE(ABORT, 'internal error'); END;
+  `)
+  const expense = { ...common, transactionDate: '2026-07-19', type: 'expense', amount: 10, description: 'Único' }
+  assert.doesNotMatch(requestFailure('/transactions', 'POST', expense), /internal error/)
+  assert.equal(balance(), 88000)
+  assert.throws(checkDay)
+  assert.equal(balance(), 88000)
+  assert.equal(db.prepare('SELECT next_billing FROM subscriptions').pluck().get(), '2026-07-19')
+  db.exec('DROP TRIGGER fail_income')
+  assert.equal(checkDay(), true)
+  assert.equal(balance(), 91000)
+  assert.equal(checkDay(), false)
+  request('/transactions', 'POST', expense)
+  assert.equal(balance(), 90000)
+  assert.equal(db.prepare("SELECT COUNT(*) FROM transactions WHERE description = 'Único'").pluck().get(), 1)
+  assert.equal(db.prepare('SELECT next_billing FROM subscriptions').pluck().get(), '2026-08-19')
+  assert.equal(db.prepare('SELECT next_payment FROM recurring_incomes').pluck().get(), '2026-08-19')
+  assert.equal(db.prepare("SELECT is_dismissed FROM reminders WHERE reference_type = 'subscription'").pluck().get(), 1)
 }

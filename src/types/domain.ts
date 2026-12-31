@@ -551,8 +551,23 @@ export interface DashboardBalanceEvolution {
   points: DashboardBalancePoint[]
 }
 
+export interface CalendarEntry extends Omit<DashboardUpcomingCommitment, 'type'> {
+  type: DashboardUpcomingCommitmentType | 'income'
+}
+
+export interface CalendarDay {
+  date: string
+  income: number
+  payments: number
+  closingBalance: number | null
+  entries: CalendarEntry[]
+}
+
 export interface DashboardFutureExpensePoint {
   month: string
+  start: string
+  asOf: string
+  days: CalendarDay[]
   subscriptions: number
   fixedExpenses: number
   loanPayments: number
@@ -572,9 +587,16 @@ export interface DashboardUpcomingCommitment {
   type: DashboardUpcomingCommitmentType
   instrumentName: string | null
   affectsAvailableBalance: boolean
+  overdue: boolean
+  estimated?: boolean
 }
 
 export interface DashboardUpcomingCommitments {
+  throughDate: string
+  liquidBalance: number
+  reservedSavings: number
+  spendableToday: number
+  shortfall: number
   total: number
   availableAfterCommitments: number
   items: DashboardUpcomingCommitment[]

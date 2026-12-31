@@ -5,12 +5,15 @@ import type { AppSection } from '../app/appHelpers'
 import { filterNavigationGroups } from '../app/navigation'
 import { useSidebarPreferences } from '../hooks/useSidebarPreferences'
 import { SidebarIcon } from './SidebarIcon'
+import { ActionButton } from './ActionButton'
 import './AppSidebar.css'
 
 type AppSidebarProps = {
   activeSection: AppSection
   pendingRemindersCount: number
   databaseStatus: DatabaseStatus
+  canCreateTransaction: boolean
+  onNewTransaction: () => void
   onSectionChange: (section: AppSection) => void
 }
 
@@ -21,7 +24,9 @@ const DATABASE_STATUS_LABELS: Record<DatabaseStatus, string> = {
   unavailable: t('common.desktopAppRequired'),
 }
 
-export function AppSidebar({ activeSection, pendingRemindersCount, databaseStatus, onSectionChange }: AppSidebarProps) {
+export function AppSidebar({
+  activeSection, pendingRemindersCount, databaseStatus, onSectionChange, canCreateTransaction, onNewTransaction,
+}: AppSidebarProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const { preferences, error, canToggle, toggleGroup, retryLoad } = useSidebarPreferences(databaseStatus)
   const groups = filterNavigationGroups(searchQuery)
@@ -33,6 +38,15 @@ export function AppSidebar({ activeSection, pendingRemindersCount, databaseStatu
     <aside className="app-shell__sidebar">
       <div className="app-shell__brand-wrap">
         <h1 className="app-shell__brand">{t('common.myFinances')}</h1>
+        <ActionButton
+          className="button button--primary app-sidebar__new"
+          aria-keyshortcuts="Control+n Meta+n"
+          aria-haspopup="dialog"
+          disabled={!canCreateTransaction}
+          onClick={onNewTransaction}
+          icon="plus"
+          label={t('transactions.shortcut')}
+        />
         <div className="app-sidebar__search" role="search" aria-label={t('common.searchNavigation')}>
           <label className="app-sidebar__search-label" htmlFor="menuSearch">{t('common.searchMenu')}</label>
           <input

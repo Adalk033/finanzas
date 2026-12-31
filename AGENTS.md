@@ -11,7 +11,8 @@ on the local machine.
 - The main process validates inputs, applies financial rules, and accesses
   `better-sqlite3`.
 - `electron/local-db.ts` initializes the schema and connection.
-- `electron/local-service.ts` contains validation, queries, and business rules.
+- `electron/local-service.ts` coordinates local requests, transactions, and daily maintenance.
+- `electron/services/` contains routing, validation, queries, and business rules grouped by domain.
 - `src/api/client.ts` preserves a uniform interface for controllers, but sends
   operations exclusively through IPC.
 - The network is not used to read or write financial information.
@@ -33,7 +34,9 @@ on the local machine.
   `pnpm run rebuild:native` and with the user's explicit authorization.
 - Use React with functional components and hooks.
 - Use TypeScript in strict mode.
-- Use native CSS with BEM and tokens from `src/styles/variables.css`.
+- Before creating or changing any UI, read and follow the [Finanzas Lit style guide](docs/ESTILOS.md).
+  Use native CSS with BEM and tokens from `src/styles/variables.css`. Keep the
+  guide in sync when shared styles, tokens or component conventions change.
 - Use Recharts for charts and Lucide for icons.
 - Use SQLite through `better-sqlite3`.
 - Do not add libraries, CSS frameworks, ORMs, HTTP clients, or state managers

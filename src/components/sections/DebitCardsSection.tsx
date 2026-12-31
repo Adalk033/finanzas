@@ -1,4 +1,5 @@
 import { t } from '../../i18n/catalog'
+import { CardPicker } from '../CardPicker'
 import { ActionButton } from '../ActionButton'
 import { FormModal } from '../FormModal'
 import { useState, type SyntheticEvent } from 'react'
@@ -17,7 +18,6 @@ type ActionPanel = 'movement' | 'reconciliation' | null
 type DebitCardsSectionProps = {
   hasConfig: boolean
   debitCardInstruments: FinancialInstrument[]
-  selectedDebitCardId: number
   selectedDebitCard: FinancialInstrument | null
   debitCardMovements: Transaction[]
   movementForm: TransactionInput
@@ -51,7 +51,6 @@ function movementTypeLabel(movement: Transaction): string {
 export function DebitCardsSection({
   hasConfig,
   debitCardInstruments,
-  selectedDebitCardId,
   selectedDebitCard,
   debitCardMovements,
   movementForm,
@@ -111,33 +110,23 @@ export function DebitCardsSection({
         <ActionButton iconOnly className="button button--secondary" type="button" disabled={!hasConfig} onClick={onReload} icon="refresh" label={t('common.refresh')} />
       </header>
 
-      {debitCardInstruments.length === 0 ? (
+      {!selectedDebitCard ? (
         <div className="debit-cards__empty">
           <h3>{t('common.youHaveNoDebitCardsYet')}</h3>
           <p>{t('debitCards.createADebitCardInInstrumentsToManage')}</p>
         </div>
       ) : (
-        <>
-          <div className="debit-card-picker" aria-label={t('common.selectADebitCard')}>
-            {debitCardInstruments.map((card) => (
-              <button
-                key={card.id}
-                className={`debit-card-picker__item ${card.id === selectedDebitCardId ? 'debit-card-picker__item--active' : ''}`}
-                type="button"
-                onClick={() => {
-                  onSelectDebitCard(card.id)
-                  setActionPanel(null)
-                }}
-              >
-                <span className="debit-card-picker__bank">{card.bankName ?? t('common.debitCard')}</span>
-                <strong>{card.name}</strong>
-                <span>•••• {card.lastFour ?? '----'}</span>
-              </button>
-            ))}
-          </div>
-
-          {selectedDebitCard ? (
-            <>
+        <div className="card-workspace">
+          <CardPicker
+            cards={debitCardInstruments}
+            selected={selectedDebitCard}
+            onSelect={(id) => {
+              onSelectDebitCard(id)
+              setActionPanel(null)
+            }}
+          />
+          <div className="card-workspace__scroll" key={selectedDebitCard.id}>
+            <div className="card-workspace__detail">
               <article className="debit-card-overview">
                 <div className="debit-card-overview__identity">
                   <span>{selectedDebitCard.bankName ?? t('common.debitCard')}</span>
@@ -416,9 +405,9 @@ export function DebitCardsSection({
                   </table>
                 </div>
               </section>
-            </>
-          ) : null}
-        </>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   )

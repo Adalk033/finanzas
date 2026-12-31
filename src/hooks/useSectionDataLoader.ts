@@ -2,11 +2,13 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { AppSection } from '../app/appHelpers'
 
 type SectionLoaders = {
+  loadCalendar: () => Promise<void>
   loadDashboard: () => Promise<void>
   loadBanks: () => Promise<void>
   loadInstruments: () => Promise<void>
   loadCategories: () => Promise<void>
   loadTransactions: () => Promise<void>
+  loadCardMovements: () => Promise<void>
   loadStatements: () => Promise<void>
   loadTransfers: () => Promise<void>
   loadDebitCardMovements: () => Promise<void>
@@ -51,6 +53,7 @@ export function useSectionDataLoader(hasConfig: boolean, loaders: SectionLoaders
   }, [hasConfig])
 
   const sectionHandlers: Record<AppSection, () => Promise<void>> = {
+    calendar: loaders.loadCalendar,
     dashboard: async () => {
       await loaders.loadDashboard()
     },
@@ -71,6 +74,7 @@ export function useSectionDataLoader(hasConfig: boolean, loaders: SectionLoaders
       await Promise.all([
         loaders.loadCategories(),
         loaders.loadInstruments(),
+        loaders.loadCardMovements(),
         loaders.loadStatements(),
         loaders.loadTransfers(),
       ])
@@ -121,6 +125,17 @@ export function useSectionDataLoader(hasConfig: boolean, loaders: SectionLoaders
     },
   }
 
+  const refreshActiveSection = () => {
+    if (!hasConfig) return
+    void sectionHandlers[activeSection]()
+    if (activeSection !== 'reminders') void loaders.loadReminders()
+  }
+  const refreshAfterMaintenance = useEffectEvent(refreshActiveSection)
+
+  useEffect(() => {
+    return window.localDatabase?.onDailyMaintenance(() => refreshAfterMaintenance())
+  }, [])
+
   const handleSectionChange = (nextSection: AppSection): void => {
     setActiveSection(nextSection)
 
@@ -136,6 +151,7 @@ export function useSectionDataLoader(hasConfig: boolean, loaders: SectionLoaders
 
   return {
     activeSection,
+    refreshActiveSection,
     handleSectionChange,
     isSectionLoading,
   }
