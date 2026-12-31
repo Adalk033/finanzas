@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { backupLocalDb, verifyLocalBackup } from './local-db.js'
-import { todayIso } from './local-service.js'
+import { todayIso } from './services/dates.js'
 
 export const AUTOMATIC_BACKUP_LIMIT = 30
 const AUTOMATIC_NAME = /^finanzas-lit-auto-\d{4}-\d{2}-\d{2}\.sqlite$/

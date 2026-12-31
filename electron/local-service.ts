@@ -1,11 +1,70 @@
-import { reminderText, simulationMessagesForDisplay, transactionDescription } from './generated-messages.js'
-import { getLocale, t } from '../src/i18n/catalog.js'
 import type Database from 'better-sqlite3'
-import { getDatabase, getDatabasePath } from './local-db.js'
-import { settleStatements } from './statement-settlement.js'
-import { getValidationFieldLabel } from './validation-labels.js'
-import type { ApiResponse, DatabaseInfo } from '../src/types/config.js'
+import { getLocale, t } from '../src/i18n/catalog.js'
+import type { ApiResponse } from '../src/types/config.js'
 import { SIDEBAR_GROUP_IDS, type SidebarPreferences } from '../src/types/navigation.js'
+import { reminderText, simulationMessagesForDisplay, transactionDescription } from './generated-messages.js'
+import { getDatabase } from './local-db.js'
+import { settleStatements } from './statement-settlement.js'
+import {
+  type InstrumentRow,
+  applyInstrumentImpact,
+  getBalanceInstrument,
+  getInstrument,
+} from './services/balances.js'
+import { deleteBank, listBanks, saveBank } from './services/banks.js'
+import {
+  deleteCategory,
+  deleteSubcategory,
+  listCategories,
+  listSubcategories,
+  saveCategory,
+  saveSubcategory,
+  validateCategoryLinks,
+} from './services/categories.js'
+import { databaseInfo } from './services/database-info.js'
+import {
+  type DbRow,
+  asRow,
+  fromCents,
+  requireEntity,
+  sqlPlaceholders,
+  toBoolean,
+  toNullableNumber,
+  toNumber,
+} from './services/database-rows.js'
+import {
+  addDays,
+  addMonths,
+  boundedDate,
+  latestCutOffDate,
+  nextMonthlyDateOnOrAfter,
+  todayIso,
+} from './services/dates.js'
+import { NotFoundError, ValidationError, safeError } from './services/errors.js'
+import { calculateMsiMonthlyAmountCents, computeMsiStartDate, syncMsiRemaining } from './services/msi.js'
+import { mapTransaction, transactionFrom, transactionSelect } from './services/transaction-records.js'
+import {
+  type Input,
+  filterChoices,
+  integerFilterChoices,
+  moneyToCents,
+  optionalDate,
+  optionalInteger,
+  optionalMoneyToCents,
+  optionalRate,
+  optionalString,
+  parseBody,
+  requiredBoolean,
+  requiredDate,
+  requiredEnum,
+  requiredInteger,
+  requiredMonth,
+  requiredString,
+  searchInteger,
+} from './services/validation.js'
+
+export { getLocalDatabaseInfo } from './services/database-info.js'
+export { todayIso } from './services/dates.js'
 
 export type LocalRequestPayload = {
   path: string
@@ -13,24 +72,8 @@ export type LocalRequestPayload = {
   body?: string
 }
 
-type DbRow = Record<string, unknown>
-type Input = Record<string, unknown>
-type InstrumentRow = DbRow & {
-  id: number
-  type: string
-  current_amount_cents: number | null
-  current_balance_cents: number | null
-  credit_limit_cents: number | null
-  currency_id: number
-  linked_account_id: number | null
-}
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-const ISO_MONTH = /^\d{4}-\d{2}$/
-const ICON_NAME = /^[A-Za-z][A-Za-z0-9]*$/
 const LAST_FOUR = /^\d{4}$/
 const INSTRUMENT_TYPES = new Set(['credit_card', 'debit_card', 'account'])
-const CATEGORY_TYPES = new Set(['expense', 'income', 'both'])
 const TRANSACTION_TYPES = new Set(['expense', 'income'])
 const MOVEMENT_FILTER_TYPES = new Set([...TRANSACTION_TYPES, 'card_payment'])
 const TRANSFER_TYPES = new Set(['card_payment', 'inter_account', 'other'])
@@ -49,221 +92,8 @@ const TRANSACTIONS_PAGE_SIZE = 10
 const TRANSACTIONS_MAX_PAGE = 1_000_000
 const MULTIPLE_FILTER_ROUTES = new Set(['/transactions', '/family-expenses', '/budgets'])
 const MAX_FILTER_ROUTE_LENGTH = 24_576
-const MAX_FILTER_CHOICES = 250
 const AUTO_ADJUSTMENT_NOTE_PREFIX = 'AUTO_ADJUSTMENT_TRANSFER:'
 const AUTO_ADJUSTMENT_DESCRIPTION = 'Otros (por ajuste)'
-
-class ValidationError extends Error {}
-class NotFoundError extends Error {}
-
-function asRow(value: unknown): DbRow {
-  return (value ?? {}) as DbRow
-}
-
-function toNumber(value: unknown): number {
-  return typeof value === 'number' ? value : Number(value ?? 0)
-}
-
-function toNullableNumber(value: unknown): number | null {
-  return value === null || value === undefined ? null : toNumber(value)
-}
-
-function toBoolean(value: unknown): boolean {
-  return value === true || value === 1
-}
-
-function fromCents(value: unknown): number | null {
-  if (value === null || value === undefined) {
-    return null
-  }
-
-  return toNumber(value) / 100
-}
-
-function requiredString(input: Input, key: string, maxLength: number): string {
-  const value = typeof input[key] === 'string' ? input[key].trim() : ''
-  if (!value || value.length > maxLength) {
-    throw new ValidationError(t('validation.fieldLength', { p0: getValidationFieldLabel(key), maxLength }))
-  }
-  return value
-}
-
-function optionalString(input: Input, key: string, maxLength: number): string | null {
-  const raw = input[key]
-  if (raw === null || raw === undefined || raw === '') {
-    return null
-  }
-  if (typeof raw !== 'string' || raw.trim().length > maxLength) {
-    throw new ValidationError(t('validation.invalidField', { p0: getValidationFieldLabel(key) }))
-  }
-  return raw.trim() || null
-}
-
-function requiredInteger(input: Input, key: string, min = 1, max = Number.MAX_SAFE_INTEGER): number {
-  const value = input[key]
-  if (!Number.isInteger(value) || toNumber(value) < min || toNumber(value) > max) {
-    throw new ValidationError(t('validation.integerRange', { p0: getValidationFieldLabel(key), min, max }))
-  }
-  return toNumber(value)
-}
-
-function optionalInteger(input: Input, key: string, min = 1, max = Number.MAX_SAFE_INTEGER): number | null {
-  const value = input[key]
-  if (value === null || value === undefined || value === '') {
-    return null
-  }
-  return requiredInteger(input, key, min, max)
-}
-
-function requiredBoolean(input: Input, key: string, defaultValue?: boolean): boolean {
-  const value = input[key]
-  if (value === undefined && defaultValue !== undefined) {
-    return defaultValue
-  }
-  if (typeof value !== 'boolean') {
-    throw new ValidationError(t('validation.yesOrNo', { p0: getValidationFieldLabel(key) }))
-  }
-  return value
-}
-
-function requiredEnum(input: Input, key: string, allowed: Set<string>): string {
-  const value = input[key]
-  if (typeof value !== 'string' || !allowed.has(value)) {
-    throw new ValidationError(t('validation.allowedValue', { p0: getValidationFieldLabel(key) }))
-  }
-  return value
-}
-
-function requiredDate(input: Input, key: string): string {
-  const value = requiredString(input, key, 10)
-  if (!ISO_DATE.test(value)) {
-    throw new ValidationError(t('validation.dateFormat', { p0: getValidationFieldLabel(key) }))
-  }
-  const parsed = new Date(`${value}T00:00:00Z`)
-  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
-    throw new ValidationError(t('validation.invalidDate', { p0: getValidationFieldLabel(key) }))
-  }
-  return value
-}
-
-function optionalDate(input: Input, key: string): string | null {
-  if (input[key] === null || input[key] === undefined || input[key] === '') {
-    return null
-  }
-  return requiredDate(input, key)
-}
-
-function searchInteger(raw: string, key: string, min: number, max: number): number {
-  if (!/^[1-9]\d*$/.test(raw)) {
-    throw new ValidationError(t('validation.positiveInteger', { p0: getValidationFieldLabel(key) }))
-  }
-  const value = Number(raw)
-  if (!Number.isSafeInteger(value) || value < min || value > max) {
-    throw new ValidationError(t('validation.outOfRange', { p0: getValidationFieldLabel(key) }))
-  }
-  return value
-}
-
-function filterChoices<Value>(url: URL, key: string, parse: (raw: string) => Value): Value[] {
-  const values = url.searchParams.getAll(key)
-  if (values.length > MAX_FILTER_CHOICES) {
-    throw new ValidationError(t('validation.maxChoices', { p0: getValidationFieldLabel(key), p1: MAX_FILTER_CHOICES }))
-  }
-  return [...new Set(values.map(parse))]
-}
-
-function integerFilterChoices(url: URL, key: string, min = 1, max = Number.MAX_SAFE_INTEGER): number[] {
-  return filterChoices(url, key, (value) => searchInteger(value, key, min, max))
-}
-
-function sqlPlaceholders(values: readonly unknown[]): string {
-  return values.map(() => '?').join(', ')
-}
-
-function requiredMonth(value: string): string {
-  if (!ISO_MONTH.test(value)) {
-    throw new ValidationError(t('validation.theMonthMustUseTheYyyyMmFormat'))
-  }
-  const parsed = new Date(`${value}-01T00:00:00Z`)
-  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 7) !== value) {
-    throw new ValidationError(t('validation.theMonthIsInvalid'))
-  }
-  return value
-}
-
-function moneyToCents(value: unknown, key: string, allowZero = false): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new ValidationError(t('validation.invalidAmount', { p0: getValidationFieldLabel(key) }))
-  }
-  const cents = Math.round((value + Number.EPSILON) * 100)
-  if (cents < 0 || (!allowZero && cents === 0) || cents > 99_999_999_999) {
-    throw new ValidationError(t('validation.outOfRange', { p0: getValidationFieldLabel(key) }))
-  }
-  return cents
-}
-
-function optionalMoneyToCents(input: Input, key: string, allowZero = true): number | null {
-  const value = input[key]
-  if (value === null || value === undefined || value === '') {
-    return null
-  }
-  return moneyToCents(value, key, allowZero)
-}
-
-function optionalRate(input: Input, key: string): number | null {
-  const value = input[key]
-  if (value === null || value === undefined || value === '') {
-    return null
-  }
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1000) {
-    throw new ValidationError(t('validation.rateRange', { p0: getValidationFieldLabel(key) }))
-  }
-  return Math.round(value * 10_000) / 10_000
-}
-
-function parseBody(body?: string): Input {
-  if (!body) {
-    throw new ValidationError(t('validation.aRequestBodyIsRequired'))
-  }
-  try {
-    const parsed: unknown = JSON.parse(body)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new Error('invalid')
-    }
-    return parsed as Input
-  } catch {
-    throw new ValidationError(t('validation.theRequestBodyDoesNotContainValidJson'))
-  }
-}
-
-function requireEntity(db: Database.Database, table: string, id: number): DbRow {
-  const allowedTables = new Set([
-    'banks', 'financial_instruments', 'categories', 'subcategories', 'transactions',
-    'credit_card_statements', 'transfers', 'loans', 'subscriptions', 'fixed_expenses',
-    'fixed_expense_payments', 'budgets', 'simulations', 'reminders',
-    'recurring_incomes', 'savings_goals',
-    'family_expenses',
-  ])
-  if (!allowedTables.has(table)) {
-    throw new Error('Tabla interna no permitida.')
-  }
-  const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id) as DbRow | undefined
-  if (!row) {
-    throw new NotFoundError(t('validation.theRequestedRecordDoesNotExist'))
-  }
-  return row
-}
-
-function mapBank(row: DbRow): Record<string, unknown> {
-  return {
-    id: toNumber(row.id),
-    name: row.name,
-    shortName: row.short_name ?? null,
-    isActive: toBoolean(row.is_active),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }
-}
 
 function mapInstrument(row: DbRow): Record<string, unknown> {
   const creditLimit = toNumber(row.credit_limit_cents)
@@ -291,48 +121,6 @@ function mapInstrument(row: DbRow): Record<string, unknown> {
     linkedAccountName: row.linked_account_name ?? null,
     notes: row.notes ?? null,
     isActive: toBoolean(row.is_active),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }
-}
-
-function mapSubcategory(row: DbRow): Record<string, unknown> {
-  return {
-    id: toNumber(row.id),
-    categoryId: toNumber(row.category_id),
-    categoryName: row.category_name ?? null,
-    name: row.name,
-    iconName: row.icon_name ?? null,
-    isActive: toBoolean(row.is_active),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }
-}
-
-function mapTransaction(row: DbRow): Record<string, unknown> {
-  return {
-    id: toNumber(row.id),
-    instrumentId: toNumber(row.instrument_id),
-    instrumentName: row.instrument_name ?? null,
-    instrumentType: row.instrument_type ?? null,
-    categoryId: toNullableNumber(row.category_id),
-    categoryName: row.category_name ?? null,
-    subcategoryId: toNullableNumber(row.subcategory_id),
-    subcategoryName: row.subcategory_name ?? null,
-    currencyId: toNumber(row.currency_id),
-    type: row.type,
-    amount: fromCents(row.amount_cents),
-    description: transactionDescription(row.source_type, row.description) ?? null,
-    transactionDate: row.transaction_date,
-    notes: row.notes ?? null,
-    isMsi: toBoolean(row.is_msi),
-    msiMonths: toNullableNumber(row.msi_months),
-    msiMonthlyAmount: fromCents(row.msi_monthly_amount_cents),
-    msiStartDate: row.msi_start_date ?? null,
-    msiRemaining: toNullableNumber(row.msi_remaining),
-    affectsBalance: row.affects_balance === undefined ? true : toBoolean(row.affects_balance),
-    sourceType: row.source_type ?? null,
-    sourceId: toNullableNumber(row.source_id),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -577,24 +365,6 @@ function instrumentSelect(where = ''): string {
   `
 }
 
-function transactionFrom(): string {
-  return `
-    FROM transactions t
-    JOIN financial_instruments i ON i.id = t.instrument_id
-    LEFT JOIN categories c ON c.id = t.category_id
-    LEFT JOIN subcategories s ON s.id = t.subcategory_id
-  `
-}
-
-function transactionSelect(where = ''): string {
-  return `
-    SELECT t.*, i.name AS instrument_name, i.type AS instrument_type,
-           c.name AS category_name, s.name AS subcategory_name
-    ${transactionFrom()}
-    ${where}
-  `
-}
-
 function statementSelect(where = ''): string {
   return `
     SELECT st.*, i.name AS instrument_name
@@ -644,163 +414,6 @@ function fixedExpenseSelect(where = ''): string {
     LEFT JOIN subcategories s ON s.id = f.subcategory_id
     ${where}
   `
-}
-
-function getInstrument(db: Database.Database, id: number, requireActive = true): InstrumentRow {
-  const row = db.prepare(`
-    SELECT * FROM financial_instruments
-    WHERE id = ? AND (? = 0 OR is_active = 1)
-  `).get(id, Number(requireActive))
-  if (!row) {
-    throw new ValidationError(t('validation.theSelectedInstrumentDoesNotExistOrIs'))
-  }
-  return row as InstrumentRow
-}
-
-function getBalanceInstrument(db: Database.Database, instrument: InstrumentRow): InstrumentRow {
-  const linkedAccountId = toNullableNumber(instrument.linked_account_id)
-  if (instrument.type !== 'debit_card' || linkedAccountId === null) {
-    return instrument
-  }
-  return getInstrument(db, linkedAccountId, false)
-}
-
-function applyInstrumentImpact(
-  db: Database.Database,
-  instrument: InstrumentRow,
-  type: 'expense' | 'income',
-  amountCents: number,
-  direction: 1 | -1,
-): void {
-  instrument = getBalanceInstrument(db, instrument)
-  const signed = (type === 'expense' ? 1 : -1) * amountCents * direction
-  if (instrument.type === 'credit_card') {
-    const balance = toNumber(instrument.current_balance_cents) + signed
-    const limit = toNumber(instrument.credit_limit_cents)
-    db.prepare(`
-      UPDATE financial_instruments
-      SET current_balance_cents = ?, available_credit_cents = MAX(? - ?, 0), updated_at = datetime('now')
-      WHERE id = ?
-    `).run(balance, limit, balance, instrument.id)
-    return
-  }
-
-  const amount = toNumber(instrument.current_amount_cents) - signed
-  db.prepare(`
-    UPDATE financial_instruments
-    SET current_amount_cents = ?, updated_at = datetime('now')
-    WHERE id = ?
-  `).run(amount, instrument.id)
-}
-
-function addMonths(dateValue: string, count: number, preferredDay?: number | null): string {
-  const date = new Date(`${dateValue}T00:00:00Z`)
-  const targetMonth = date.getUTCMonth() + count
-  const targetYear = date.getUTCFullYear() + Math.floor(targetMonth / 12)
-  const normalizedMonth = ((targetMonth % 12) + 12) % 12
-  const day = preferredDay ?? date.getUTCDate()
-  const lastDay = new Date(Date.UTC(targetYear, normalizedMonth + 1, 0)).getUTCDate()
-  return new Date(Date.UTC(targetYear, normalizedMonth, Math.min(day, lastDay))).toISOString().slice(0, 10)
-}
-
-function addDays(dateValue: string, count: number): string {
-  const date = new Date(`${dateValue}T00:00:00Z`)
-  date.setUTCDate(date.getUTCDate() + count)
-  return date.toISOString().slice(0, 10)
-}
-
-function nextMonthlyDateOnOrAfter(dateValue: string, day: number): string {
-  const monthStart = `${dateValue.slice(0, 7)}-01`
-  const currentMonthDate = addMonths(monthStart, 0, day)
-  return currentMonthDate >= dateValue ? currentMonthDate : addMonths(monthStart, 1, day)
-}
-
-export function todayIso(): string {
-  const now = new Date()
-  return [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, '0'),
-    String(now.getDate()).padStart(2, '0'),
-  ].join('-')
-}
-
-function computeMsiStartDate(transactionDate: string, cutOffDay: number): string {
-  const date = new Date(`${transactionDate}T00:00:00Z`)
-  if (date.getUTCDate() <= cutOffDay) {
-    return transactionDate
-  }
-  return addMonths(transactionDate, 1, cutOffDay)
-}
-
-function validateCategoryLinks(
-  db: Database.Database,
-  categoryId: number | null,
-  subcategoryId: number | null,
-): void {
-  if (categoryId !== null) {
-    const category = db.prepare('SELECT id FROM categories WHERE id = ? AND is_active = 1').get(categoryId)
-    if (!category) {
-      throw new ValidationError(t('validation.theSelectedCategoryDoesNotExistOrIs'))
-    }
-  }
-  if (subcategoryId !== null) {
-    const subcategory = db.prepare(
-      'SELECT category_id FROM subcategories WHERE id = ? AND is_active = 1',
-    ).get(subcategoryId) as { category_id: number } | undefined
-    if (!subcategory || categoryId === null || subcategory.category_id !== categoryId) {
-      throw new ValidationError(t('validation.theSubcategoryDoesNotBelongToTheSelected'))
-    }
-  }
-}
-
-function safeError(error: unknown): string {
-  if (error instanceof ValidationError || error instanceof NotFoundError) {
-    return error.message
-  }
-  if (error instanceof Error && error.message.includes('UNIQUE constraint failed')) {
-    return t('validation.aRecordWithTheseDetailsAlreadyExists')
-  }
-  if (error instanceof Error && error.message.includes('FOREIGN KEY constraint failed')) {
-    return t('validation.thisOperationCannotBeCompletedBecauseTheRecord')
-  }
-  return t('validation.theLocalDatabaseOperationCouldNotBeCompleted')
-}
-
-function listBanks(db: Database.Database): Record<string, unknown>[] {
-  return (db.prepare('SELECT * FROM banks ORDER BY is_active DESC, name').all() as DbRow[]).map(mapBank)
-}
-
-function saveBank(db: Database.Database, body: Input, id?: number): Record<string, unknown> {
-  const name = requiredString(body, 'name', 100)
-  const shortName = optionalString(body, 'shortName', 20)
-  const isActive = requiredBoolean(body, 'isActive', true)
-
-  if (id) {
-    requireEntity(db, 'banks', id)
-    db.prepare(`
-      UPDATE banks
-      SET name = ?, short_name = ?, is_active = ?, updated_at = datetime('now')
-      WHERE id = ?
-    `).run(name, shortName, Number(isActive), id)
-  } else {
-    const result = db.prepare(`
-      INSERT INTO banks (name, short_name, is_active)
-      VALUES (?, ?, ?)
-    `).run(name, shortName, Number(isActive))
-    id = Number(result.lastInsertRowid)
-  }
-  return mapBank(asRow(db.prepare('SELECT * FROM banks WHERE id = ?').get(id)))
-}
-
-function deleteBank(db: Database.Database, id: number): { id: number } {
-  requireEntity(db, 'banks', id)
-  db.prepare(`
-    UPDATE banks SET is_active = 0, updated_at = datetime('now') WHERE id = ?
-  `).run(id)
-  db.prepare(`
-    UPDATE financial_instruments SET is_active = 0, updated_at = datetime('now') WHERE bank_id = ?
-  `).run(id)
-  return { id }
 }
 
 function validateInstrument(body: Input): {
@@ -1015,143 +628,6 @@ function reconcileInstrument(
     instrument: mapInstrument(asRow(db.prepare(instrumentSelect('WHERE i.id = ?')).get(id))),
     transaction,
   }
-}
-
-function categoryCanDelete(db: Database.Database, id: number): boolean {
-  const category = db.prepare('SELECT is_system FROM categories WHERE id = ?').get(id) as { is_system: number } | undefined
-  if (!category || category.is_system === 1) {
-    return false
-  }
-  const count = db.prepare(`
-    SELECT
-      (SELECT COUNT(*) FROM transactions WHERE category_id = ?) +
-      (SELECT COUNT(*) FROM subscriptions WHERE category_id = ?) +
-      (SELECT COUNT(*) FROM fixed_expenses WHERE category_id = ?) +
-      (SELECT COUNT(*) FROM family_expenses WHERE category_id = ?) AS total
-  `).get(id, id, id, id) as { total: number }
-  return count.total === 0
-}
-
-function listCategories(db: Database.Database): Record<string, unknown>[] {
-  const categories = db.prepare('SELECT * FROM categories ORDER BY is_active DESC, name').all() as DbRow[]
-  const subcategories = db.prepare(`
-    SELECT s.*, c.name AS category_name
-    FROM subcategories s JOIN categories c ON c.id = s.category_id
-    ORDER BY s.is_active DESC, s.name
-  `).all() as DbRow[]
-  const byCategory = new Map<number, Record<string, unknown>[]>()
-  for (const row of subcategories) {
-    const categoryId = toNumber(row.category_id)
-    const current = byCategory.get(categoryId) ?? []
-    current.push(mapSubcategory(row))
-    byCategory.set(categoryId, current)
-  }
-  return categories.map((row) => ({
-    id: toNumber(row.id),
-    name: row.name,
-    type: row.type,
-    isSystem: toBoolean(row.is_system),
-    isActive: toBoolean(row.is_active),
-    canDelete: categoryCanDelete(db, toNumber(row.id)),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    subcategories: byCategory.get(toNumber(row.id)) ?? [],
-  }))
-}
-
-function saveCategory(db: Database.Database, body: Input, id?: number): Record<string, unknown> {
-  const name = requiredString(body, 'name', 100)
-  const type = requiredEnum(body, 'type', CATEGORY_TYPES)
-  const isActive = requiredBoolean(body, 'isActive', true)
-  if (id) {
-    const existing = requireEntity(db, 'categories', id)
-    if (toBoolean(existing.is_system)) {
-      throw new ValidationError(t('validation.systemCategoriesCannotBeEdited'))
-    }
-    db.prepare(`
-      UPDATE categories
-      SET name = ?, type = ?, is_active = ?, updated_at = datetime('now')
-      WHERE id = ?
-    `).run(name, type, Number(isActive), id)
-  } else {
-    const result = db.prepare(`
-      INSERT INTO categories (name, type, is_active)
-      VALUES (?, ?, ?)
-    `).run(name, type, Number(isActive))
-    id = Number(result.lastInsertRowid)
-  }
-  return listCategories(db).find((category) => category.id === id) ?? {}
-}
-
-function deleteCategory(db: Database.Database, id: number): { id: number } {
-  requireEntity(db, 'categories', id)
-  if (!categoryCanDelete(db, id)) {
-    throw new ValidationError(t('validation.theCategoryIsManagedByTheSystemOr'))
-  }
-  db.prepare('UPDATE categories SET is_active = 0, updated_at = datetime(\'now\') WHERE id = ?').run(id)
-  db.prepare('UPDATE subcategories SET is_active = 0, updated_at = datetime(\'now\') WHERE category_id = ?').run(id)
-  return { id }
-}
-
-function listSubcategories(db: Database.Database, categoryId?: number): Record<string, unknown>[] {
-  const where = categoryId ? 'WHERE s.category_id = ?' : ''
-  const rows = db.prepare(`
-    SELECT s.*, c.name AS category_name
-    FROM subcategories s JOIN categories c ON c.id = s.category_id
-    ${where}
-    ORDER BY s.is_active DESC, c.name, s.name
-  `).all(...(categoryId ? [categoryId] : [])) as DbRow[]
-  return rows.map(mapSubcategory)
-}
-
-function saveSubcategory(db: Database.Database, body: Input, id?: number): Record<string, unknown> {
-  const categoryId = requiredInteger(body, 'categoryId')
-  const category = db.prepare('SELECT id FROM categories WHERE id = ? AND is_active = 1').get(categoryId)
-  if (!category) {
-    throw new ValidationError(t('validation.theSelectedCategoryDoesNotExistOrIs'))
-  }
-  const name = requiredString(body, 'name', 100)
-  const iconName = optionalString(body, 'iconName', 50)
-  const isActive = requiredBoolean(body, 'isActive', true)
-  if (iconName && !ICON_NAME.test(iconName)) {
-    throw new ValidationError(t('validation.theIconNameAcceptsOnlyLettersAndNumbers'))
-  }
-  if (id) {
-    requireEntity(db, 'subcategories', id)
-    db.prepare(`
-      UPDATE subcategories
-      SET category_id = ?, name = ?, icon_name = ?, is_active = ?, updated_at = datetime('now')
-      WHERE id = ?
-    `).run(categoryId, name, iconName, Number(isActive), id)
-  } else {
-    const result = db.prepare(`
-      INSERT INTO subcategories (category_id, name, icon_name, is_active)
-      VALUES (?, ?, ?, ?)
-    `).run(categoryId, name, iconName, Number(isActive))
-    id = Number(result.lastInsertRowid)
-  }
-  return listSubcategories(db).find((subcategory) => subcategory.id === id) ?? {}
-}
-
-function deleteSubcategory(db: Database.Database, id: number): { id: number } {
-  requireEntity(db, 'subcategories', id)
-  const used = db.prepare(`
-    SELECT
-      (SELECT COUNT(*) FROM transactions WHERE subcategory_id = ?) +
-      (SELECT COUNT(*) FROM subscriptions WHERE subcategory_id = ?) +
-      (SELECT COUNT(*) FROM fixed_expenses WHERE subcategory_id = ?) +
-      (SELECT COUNT(*) FROM family_expenses WHERE subcategory_id = ?) AS total
-  `).get(id, id, id, id) as { total: number }
-  if (used.total > 0) {
-    throw new ValidationError(t('validation.theSubcategoryHasAssociatedTransactions'))
-  }
-  db.prepare('UPDATE subcategories SET is_active = 0, updated_at = datetime(\'now\') WHERE id = ?').run(id)
-  return { id }
-}
-
-function calculateMsiMonthlyAmountCents(amountCents: number, months: number): number {
-  // Keep the final installment nonnegative even when long terms amplify cent rounding.
-  return Math.min(Math.round(amountCents / months), Math.floor(amountCents / (months - 1)))
 }
 
 function validateTransaction(db: Database.Database, body: Input): {
@@ -1716,20 +1192,6 @@ function calculateStatementTotal(
   return Math.max(0, toNumber(regular.total) + msiTotal)
 }
 
-function boundedDate(year: number, month: number, day: number): string {
-  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
-  return new Date(Date.UTC(year, month, Math.min(day, lastDay))).toISOString().slice(0, 10)
-}
-
-function latestCutOffDate(referenceDate: string, cutOffDay: number): string {
-  const reference = new Date(`${referenceDate}T00:00:00Z`)
-  let candidate = boundedDate(reference.getUTCFullYear(), reference.getUTCMonth(), cutOffDay)
-  if (candidate > referenceDate) {
-    candidate = addMonths(candidate, -1, cutOffDay)
-  }
-  return candidate
-}
-
 function refreshInstrumentStatements(db: Database.Database, instrumentId: number): void {
   const rows = db.prepare(`
     SELECT id, cut_off_date FROM credit_card_statements WHERE instrument_id = ?
@@ -1829,32 +1291,6 @@ function refreshInstrumentStatements(db: Database.Database, instrumentId: number
   `)
   for (const payment of payments) {
     updateTransfer.run({ id: payment.id, statementId: firstAllocatedStatement.get(payment.id) ?? null })
-  }
-}
-
-function syncMsiRemaining(db: Database.Database): void {
-  const rows = db.prepare(`
-    SELECT t.id, t.msi_start_date, t.msi_months, i.cut_off_day
-    FROM transactions t
-    JOIN financial_instruments i ON i.id = t.instrument_id
-    WHERE t.is_msi = 1 AND t.msi_start_date IS NOT NULL
-  `).all() as Array<{
-    id: number
-    msi_start_date: string
-    msi_months: number
-    cut_off_day: number | null
-  }>
-  const update = db.prepare(`
-    UPDATE transactions SET msi_remaining = ?, updated_at = datetime('now') WHERE id = ?
-  `)
-  for (const row of rows) {
-    const latestCutOff = latestCutOffDate(todayIso(), row.cut_off_day ?? 31)
-    const start = new Date(`${row.msi_start_date}T00:00:00Z`)
-    const end = new Date(`${latestCutOff}T00:00:00Z`)
-    const elapsed = (end.getUTCFullYear() - start.getUTCFullYear()) * 12
-      + end.getUTCMonth() - start.getUTCMonth()
-    const processed = latestCutOff >= row.msi_start_date ? elapsed + 1 : 0
-    update.run(Math.max(row.msi_months - processed, 0), row.id)
   }
 }
 
@@ -4410,26 +3846,6 @@ function getDashboardFutureExpenses(db: Database.Database): Record<string, unkno
   })
 }
 
-function databaseInfo(db: Database.Database): DatabaseInfo {
-  const schema = db.prepare(`
-    SELECT value FROM app_metadata WHERE key = 'schema_version'
-  `).get() as { value: string } | undefined
-  const counts = db.prepare(`
-    SELECT
-      (SELECT COUNT(*) FROM banks) AS banks,
-      (SELECT COUNT(*) FROM financial_instruments) AS instruments,
-      (SELECT COUNT(*) FROM transactions) AS transactions
-  `).get() as { banks: number; instruments: number; transactions: number }
-  return {
-    path: getDatabasePath(),
-    schemaVersion: schema?.value ?? '1',
-    journalMode: String(db.pragma('journal_mode', { simple: true })),
-    banks: counts.banks,
-    instruments: counts.instruments,
-    transactions: counts.transactions,
-  }
-}
-
 function requireId(match: RegExpMatchArray | null): number {
   if (!match) {
     throw new NotFoundError(t('validation.theRequestedLocalRouteDoesNotExist'))
@@ -4721,10 +4137,6 @@ export function handleLocalRequest(payload: LocalRequestPayload): ApiResponse<un
   } catch (error) {
     return { success: false, error: safeError(error) }
   }
-}
-
-export function getLocalDatabaseInfo(): DatabaseInfo {
-  return databaseInfo(getDatabase())
 }
 
 export function runLocalMaintenance(db = getDatabase()): void {
