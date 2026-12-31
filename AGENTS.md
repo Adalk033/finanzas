@@ -34,7 +34,9 @@ on the local machine.
   `pnpm run rebuild:native` and with the user's explicit authorization.
 - Use React with functional components and hooks.
 - Use TypeScript in strict mode.
-- Use native CSS with BEM and tokens from `src/styles/variables.css`.
+- Before creating or changing any UI, read and follow the [Finanzas Lit style guide](docs/ESTILOS.md).
+  Use native CSS with BEM and tokens from `src/styles/variables.css`. Keep the
+  guide in sync when shared styles, tokens or component conventions change.
 - Use Recharts for charts and Lucide for icons.
 - Use SQLite through `better-sqlite3`.
 - Do not add libraries, CSS frameworks, ORMs, HTTP clients, or state managers
