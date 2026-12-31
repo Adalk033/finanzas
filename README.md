@@ -74,9 +74,12 @@ This command:
 
 ## Local data
 
-The file `finanzas.sqlite` is created in the Electron data directory. Amounts
-are stored as integer cents, and operations that affect balances are atomic.
-The Settings screen shows the exact path of the file on each machine.
+The installed app uses `finanzas.sqlite` in the Electron data directory.
+`pnpm run dev` uses a separate `finanzas.dev.sqlite` in the project root. It
+starts without financial data. `pnpm run test:local` uses a temporary database.
+The Settings screen shows the active database path.
+
+Amounts are stored as integer cents, and operations that affect balances are atomic.
 
 SQLite uses foreign keys and WAL mode. The file and its auxiliary files are
 created with restrictive permissions for the current user.

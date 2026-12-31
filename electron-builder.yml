@@ -7,6 +7,7 @@ files:
   - dist
   - dist-electron
   - node_modules/better-sqlite3/**
+  - '!**/finanzas.dev.sqlite*'
 asar: true
 mac:
   target:

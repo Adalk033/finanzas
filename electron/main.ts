@@ -21,12 +21,7 @@ import {
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
-const hasInstanceLock = app.requestSingleInstanceLock()
 const shownNotificationIds = new Set<number>()
-
-if (!hasInstanceLock) {
-  app.quit()
-}
 
 function resolvePreloadPath(): string {
   const candidates = [
@@ -211,16 +206,28 @@ function registerIpcHandlers(): void {
   })
 }
 
-void app.whenReady().then(() => {
-  if (!hasInstanceLock) {
+async function startApp(): Promise<void> {
+  if (!app.isPackaged) {
+    // Electron uses userData to coordinate its single-instance lock.
+    const devUserDataPath = path.join(app.getPath('appData'), 'Finanzas Lit Dev')
+    fs.mkdirSync(devUserDataPath, { recursive: true, mode: 0o700 })
+    app.setPath('userData', devUserDataPath)
+  }
+  if (!app.requestSingleInstanceLock()) {
+    app.quit()
     return
   }
-  const userDataPath = app.getPath('userData')
+
+  await app.whenReady()
   if (process.platform !== 'win32') {
     process.umask(0o077)
   }
-  removeObsoleteConnectionDatabase(userDataPath)
-  const dbPath = path.join(userDataPath, 'finanzas.sqlite')
+  if (app.isPackaged) {
+    removeObsoleteConnectionDatabase(app.getPath('userData'))
+  }
+  const dbPath = app.isPackaged
+    ? path.join(app.getPath('userData'), 'finanzas.sqlite')
+    : path.join(app.getAppPath(), 'finanzas.dev.sqlite')
   initializeLocalDb(dbPath)
   protectDatabaseFiles(dbPath)
   runLocalMaintenance()
@@ -243,12 +250,13 @@ void app.whenReady().then(() => {
       createMainWindow()
     }
   })
-}).catch((error: unknown) => {
-  const details = error instanceof Error ? error.message : 'Error desconocido al iniciar la base de datos local.'
-  console.error(`No se pudo iniciar la base de datos local: ${details}`)
+}
+
+void startApp().catch(() => {
+  console.error('No se pudo inicializar el almacenamiento local de Finanzas Lit.')
   dialog.showErrorBox(
     'Finanzas Lit no pudo iniciar',
-    'No se pudo abrir o actualizar la base de datos local. Tus archivos no fueron eliminados.',
+    'No se pudo preparar el almacenamiento local.',
   )
   app.quit()
 })
