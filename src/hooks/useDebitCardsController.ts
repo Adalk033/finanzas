@@ -137,7 +137,6 @@ export function useDebitCardsController({
   }
 
   return {
-    selectedDebitCardId: resolvedSelectedDebitCardId,
     selectedDebitCard,
     debitCardInstruments,
     debitCardMovements,

@@ -1,8 +1,9 @@
-import { getLocale, t } from '../../i18n/catalog'
+import { t } from '../../i18n/catalog'
+import { CardPicker } from '../CardPicker'
 import { ActionButton } from '../ActionButton'
 import { FormModal } from '../FormModal'
 import { useState, type SyntheticEvent } from 'react'
-import { formatCurrency, formatIsoDate } from '../../app/appHelpers'
+import { formatCreditUtilization, formatCurrency, formatIsoDate } from '../../app/appHelpers'
 import type {
   Category,
   CreditCardStatement,
@@ -19,17 +20,11 @@ import { NumberInput } from '../NumberInput'
 type CardTab = 'summary' | 'movements' | 'msi' | 'statements'
 type ActionPanel = 'purchase' | 'payment' | 'reconciliation' | null
 
-const utilizationFormatter = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 })
-
-function formatCreditUtilization(value: number | null): string {
-  return value === null ? t('common.noLimitSet') : t('creditCards.used', { p0: utilizationFormatter.format(value) })
-}
-
 type CreditCardsSectionProps = {
   hasConfig: boolean
   creditCardInstruments: FinancialInstrument[]
   paymentSourceInstruments: FinancialInstrument[]
-  selectedCardId: number
+  pendingStatements: ReadonlyMap<number, CreditCardStatement>
   selectedCard: FinancialInstrument | null
   currentStatement: CreditCardStatement | null
   selectedCardStatements: CreditCardStatement[]
@@ -134,7 +129,7 @@ export function CreditCardsSection({
   hasConfig,
   creditCardInstruments,
   paymentSourceInstruments,
-  selectedCardId,
+  pendingStatements,
   selectedCard,
   currentStatement,
   selectedCardStatements,
@@ -217,37 +212,27 @@ export function CreditCardsSection({
         <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReload} icon="refresh" label={t('common.refresh')} />
       </header>
 
-      {creditCardInstruments.length === 0 ? (
+      {!selectedCard ? (
         <div className="credit-cards__empty">
           <h3>{t('common.youHaveNoCreditCardsYet')}</h3>
           <p>{t('creditCards.createACreditCardInInstrumentsToGet')}</p>
         </div>
       ) : (
-        <>
-          <div className="credit-card-picker" aria-label={t('common.selectACard')}>
-            {creditCardInstruments.map((card) => (
-              <button
-                key={card.id}
-                className={`credit-card-picker__item ${card.id === selectedCardId ? 'credit-card-picker__item--active' : ''}`}
-                type="button"
-                onClick={() => {
-                  onSelectCard(card.id)
-                  setActiveTab('summary')
-                  setActionPanel(null)
-                }}
-              >
-                <span className="credit-card-picker__bank">{card.bankName ?? t('common.card')}</span>
-                <strong>{card.name}</strong>
-                <span>•••• {card.lastFour ?? '----'}</span>
-                <span className="credit-card-picker__utilization">
-                  {formatCreditUtilization(card.creditUtilization)}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {selectedCard ? (
-            <>
+        <div className="card-workspace">
+          <CardPicker
+            cards={creditCardInstruments}
+            selected={selectedCard}
+            pendingStatements={pendingStatements}
+            loading={isStatementsLoading}
+            unavailable={Boolean(statementError)}
+            onSelect={(id) => {
+              onSelectCard(id)
+              setActiveTab('summary')
+              setActionPanel(null)
+            }}
+          />
+          <div className="card-workspace__scroll" key={selectedCard.id}>
+            <div className="card-workspace__detail">
               <article className="credit-card-overview">
                 <div className="credit-card-overview__identity">
                   <span>{selectedCard.bankName ?? t('common.creditCard')}</span>
@@ -809,9 +794,9 @@ export function CreditCardsSection({
                   </article>
                 </div>
               ) : null}
-            </>
-          ) : null}
-        </>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   )

@@ -346,7 +346,7 @@ export function App() {
               hasConfig={hasConfig}
               creditCardInstruments={creditCardsController.creditCardInstruments}
               paymentSourceInstruments={creditCardsController.paymentSourceInstruments}
-              selectedCardId={creditCardsController.selectedCardId}
+              pendingStatements={creditCardsController.pendingStatements}
               selectedCard={creditCardsController.selectedCard}
               currentStatement={creditCardsController.currentStatement}
               selectedCardStatements={creditCardsController.selectedCardStatements}
@@ -407,7 +407,6 @@ export function App() {
             <DebitCardsSection
               hasConfig={hasConfig}
               debitCardInstruments={debitCardsController.debitCardInstruments}
-              selectedDebitCardId={debitCardsController.selectedDebitCardId}
               selectedDebitCard={debitCardsController.selectedDebitCard}
               debitCardMovements={debitCardsController.debitCardMovements}
               movementForm={debitCardsController.debitCardMovementForm}

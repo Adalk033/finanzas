@@ -1,4 +1,12 @@
 {
+  "cardPicker.search": "Bank, name or last four digits",
+  "cardPicker.title": "Cards",
+  "cardPicker.change": "Change card",
+  "cardPicker.empty": "No cards found.",
+  "cardPicker.debt": "Debt",
+  "cardPicker.due": "Due {date}",
+  "cardPicker.balance": "Balance",
+  "cardPicker.unavailable": "Due date unavailable",
   "calendar.title": "Financial calendar",
   "calendar.description": "Select a date to see expected income, payments and the projected closing balance.",
   "calendar.loadError": "The financial calendar could not be loaded.",

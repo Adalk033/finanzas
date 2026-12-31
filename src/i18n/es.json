@@ -1,4 +1,12 @@
 {
+  "cardPicker.search": "Banco, nombre o terminación",
+  "cardPicker.title": "Tarjetas",
+  "cardPicker.change": "Cambiar tarjeta",
+  "cardPicker.empty": "No se encontraron tarjetas.",
+  "cardPicker.debt": "Deuda",
+  "cardPicker.due": "Vence el {date}",
+  "cardPicker.balance": "Saldo",
+  "cardPicker.unavailable": "Vencimiento no disponible",
   "calendar.title": "Calendario financiero",
   "calendar.description": "Selecciona un día para ver sus ingresos, vencimientos y saldo estimado al cierre.",
   "calendar.loadError": "No se pudo cargar el calendario financiero.",

@@ -426,6 +426,17 @@ export function formatCurrency(amount: number | null): string {
   }).format(amount)
 }
 
+export function normalizeSearch(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase(getLocale())
+    .replace(/[^a-z0-9]+/g, ' ').trim()
+}
+
+const utilizationFormatter = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 })
+
+export function formatCreditUtilization(value: number | null): string {
+  return value === null ? t('common.noLimitSet') : t('creditCards.used', { p0: utilizationFormatter.format(value) })
+}
+
 export function formatIsoDate(value: string | null | undefined): string {
   if (!value) {
     return '-'

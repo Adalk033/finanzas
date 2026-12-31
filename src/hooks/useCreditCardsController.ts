@@ -106,12 +106,16 @@ export function useCreditCardsController({
       .sort((a, b) => b.cutOffDate.localeCompare(a.cutOffDate)),
     [resolvedSelectedCardId, statements],
   )
-  const currentStatement = useMemo(() => {
-    const pending = selectedCardStatements
-      .filter((statement) => !statement.isPaid && statement.outstandingAmount > 0)
-      .sort((a, b) => a.paymentDueDate.localeCompare(b.paymentDueDate))
-    return pending[0] ?? selectedCardStatements[0] ?? null
-  }, [selectedCardStatements])
+  const pendingStatements = useMemo(() => {
+    const pending = new Map<number, CreditCardStatement>()
+    for (const statement of statements) {
+      if (statement.isPaid || statement.outstandingAmount <= 0) continue
+      const first = pending.get(statement.instrumentId)
+      if (!first || statement.paymentDueDate < first.paymentDueDate) pending.set(statement.instrumentId, statement)
+    }
+    return pending
+  }, [statements])
+  const currentStatement = pendingStatements.get(resolvedSelectedCardId) ?? selectedCardStatements[0] ?? null
   const selectedCardPayments = useMemo(
     () => transfers
       .filter(
@@ -420,7 +424,7 @@ export function useCreditCardsController({
   }
 
   return {
-    selectedCardId: resolvedSelectedCardId,
+    pendingStatements,
     selectedCard,
     creditCardInstruments,
     sourceTransferInstruments,

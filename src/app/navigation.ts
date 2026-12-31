@@ -1,4 +1,5 @@
-import { getLocale, t } from '../i18n/catalog'
+import { t } from '../i18n/catalog'
+import { normalizeSearch } from './appHelpers'
 import type { AppSection } from './appHelpers'
 import type { SidebarGroupId } from '../types/navigation'
 
@@ -164,11 +165,6 @@ export function getNavigationGroups(): NavGroup[] {
       ],
     },
   ]
-}
-
-function normalizeSearch(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase(getLocale())
-    .replace(/[^a-z0-9]+/g, ' ').trim()
 }
 
 export function filterNavigationGroups(query: string): NavGroup[] {
