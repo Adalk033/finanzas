@@ -1,4 +1,5 @@
 import { useLocalDatabase } from './useLocalDatabase'
+import { useCalendarController } from './useCalendarController'
 import { useTransactionsController } from './useTransactionsController'
 import { useDashboardController } from './useDashboardController'
 import { useInstrumentsController } from './useInstrumentsController'
@@ -23,6 +24,7 @@ export function useAppControllers() {
   const databaseController = useLocalDatabase()
   const hasConfig = databaseController.isReady
   const dashboardController = useDashboardController()
+  const calendarController = useCalendarController()
   const instrumentsController = useInstrumentsController()
   const banksController = useBanksController({ loadInstruments: instrumentsController.loadInstruments })
   const categoriesController = useCategoriesController()
@@ -75,6 +77,7 @@ export function useAppControllers() {
   })
 
   const { activeSection, handleSectionChange, isSectionLoading } = useSectionDataLoader(hasConfig, {
+    loadCalendar: calendarController.loadCalendar,
     loadDashboard: dashboardController.loadDashboard,
     loadBanks: banksController.loadBanks,
     loadInstruments: instrumentsController.loadInstruments,
@@ -101,6 +104,7 @@ export function useAppControllers() {
     handleSectionChange,
     isSectionLoading,
     databaseController,
+    calendarController,
     dashboardController,
     instrumentsController,
     banksController,

@@ -39,6 +39,7 @@ import type {
 
 export type AppSection =
   | 'dashboard'
+  | 'calendar'
   | 'settings'
   | 'banks'
   | 'instruments'

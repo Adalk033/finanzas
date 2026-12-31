@@ -22,9 +22,7 @@ function reservedSavingsCents(db: Database.Database): number {
   return row.reserved
 }
 
-export function getDashboardUpcomingCommitments(db: Database.Database): DashboardUpcomingCommitments {
-  const startDate = todayIso()
-  const endDate = addDays(startDate, 30)
+export function scheduledCommitments(db: Database.Database, startDate: string, endDate: string): Commitment[] {
   const commitments: Commitment[] = []
 
   const subscriptions = db.prepare(`
@@ -165,6 +163,13 @@ export function getDashboardUpcomingCommitments(db: Database.Database): Dashboar
   }
 
   commitments.sort((first, second) => first.date.localeCompare(second.date) || first.name.localeCompare(second.name))
+  return commitments
+}
+
+export function getDashboardUpcomingCommitments(db: Database.Database): DashboardUpcomingCommitments {
+  const startDate = todayIso()
+  const endDate = addDays(startDate, 30)
+  const commitments = scheduledCommitments(db, startDate, endDate)
   const totalCents = commitments.reduce(
     (sum, commitment) => sum + (commitment.affectsAvailableBalance ? commitment.amountCents : 0),
     0,

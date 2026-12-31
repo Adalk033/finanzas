@@ -1,7 +1,10 @@
 import type Database from 'better-sqlite3'
-import { getDashboardSummary, monthSequence } from './dashboard.js'
-import { toNullableNumber, toNumber } from './database-rows.js'
-import { addMonths, nextMonthlyDateOnOrAfter } from './dates.js'
+import type { CalendarDay, CalendarEntry, DashboardFutureExpensePoint } from '../../src/types/domain.js'
+import { getLocale } from '../../src/i18n/catalog.js'
+import { scheduledCommitments } from './available-funds.js'
+import { getInstrumentTotals } from './balances.js'
+import { toNumber } from './database-rows.js'
+import { addDays, addMonths, todayIso } from './dates.js'
 import { nextRecurringIncomeDate } from './recurring-incomes.js'
 
 export function getMonthlyObligationsBreakdown(db: Database.Database): { recurring: number; loans: number } {
@@ -34,151 +37,96 @@ export function getMonthlyObligationsBreakdown(db: Database.Database): { recurri
   }
 }
 
-export function getDashboardFutureExpenses(db: Database.Database): Record<string, unknown>[] {
-  const months = monthSequence(6, false)
-  const subscriptions = db.prepare(`
-    SELECT s.amount_cents, s.billing_cycle, s.billing_day, s.next_billing, i.type AS instrument_type
-    FROM subscriptions s
-    JOIN financial_instruments i ON i.id = s.instrument_id
-    WHERE s.is_active = 1
-  `).all() as Array<{
-    amount_cents: number
-    billing_cycle: string
-    billing_day: number | null
-    next_billing: string
-    instrument_type: string
-  }>
-  const fixedExpenses = db.prepare(`
-    SELECT f.id, f.estimated_amount_cents, f.payment_day, i.type AS instrument_type
-    FROM fixed_expenses f
-    LEFT JOIN financial_instruments i ON i.id = f.instrument_id
-    WHERE f.is_active = 1 AND f.payment_day IS NOT NULL
-  `).all() as Array<{
-    id: number
-    estimated_amount_cents: number
-    payment_day: number
-    instrument_type: string | null
-  }>
-  const paidFixedExpenseAmount = db.prepare(`
-    SELECT COALESCE(SUM(amount_cents), 0) AS total_cents
-    FROM fixed_expense_payments
-    WHERE fixed_expense_id = ?
-      AND period_month = ?
-      AND period_year = ?
-      AND is_paid = 1
-  `)
-  const loanPayments = db.prepare(`
-    SELECT p.payment_date, p.amount_cents
-    FROM loan_payments p
-    JOIN loans l ON l.id = p.loan_id
-    WHERE p.is_paid = 0 AND l.is_active = 1 AND l.affects_instrument_balance = 1
-  `).all() as Array<{ payment_date: string; amount_cents: number }>
-  const cardPayments = db.prepare(`
-    SELECT st.payment_due_date,
-           MAX(st.total_amount_cents - COALESCE(st.paid_amount_cents, 0) - st.reconciliation_applied_cents, 0) AS amount_cents
-    FROM credit_card_statements st
-    WHERE st.is_paid = 0
-      AND st.total_amount_cents > COALESCE(st.paid_amount_cents, 0) + st.reconciliation_applied_cents
-    GROUP BY st.id
-  `).all() as Array<{ payment_due_date: string; amount_cents: number }>
-  const recurringIncomes = db.prepare(`
-    SELECT r.amount_cents, r.frequency, r.payment_day, r.second_payment_day, r.next_payment
+type ForecastEntry = Omit<CalendarEntry, 'amount' | 'overdue'> & { amountCents: number }
+
+function scheduledIncome(db: Database.Database, today: string, end: string): ForecastEntry[] {
+  const incomes = db.prepare(`
+    SELECT r.id, r.name, r.amount_cents, r.frequency, r.payment_day, r.second_payment_day, r.next_payment,
+           i.name AS instrument_name
     FROM recurring_incomes r
     JOIN financial_instruments i ON i.id = r.instrument_id
-    WHERE r.is_active = 1 AND i.type IN ('account', 'debit_card')
-  `).all() as Array<{
+    WHERE r.is_active = 1 AND i.is_active = 1 AND i.type IN ('account', 'debit_card')
+      AND r.next_payment BETWEEN ? AND ?
+  `).all(today, end) as Array<{
+    id: number
+    name: string
     amount_cents: number
     frequency: string
     payment_day: number | null
     second_payment_day: number | null
     next_payment: string
+    instrument_name: string
   }>
-  let projectedAvailableCents = Math.round(getDashboardSummary(db).totalAvailable * 100)
+  const entries: ForecastEntry[] = []
+  for (const income of incomes) {
+    let date = income.next_payment
+    while (date <= end) {
+      entries.push({
+        id: `income-${income.id}-${date}`,
+        date,
+        name: income.name,
+        amountCents: income.amount_cents,
+        type: 'income',
+        instrumentName: income.instrument_name,
+        affectsAvailableBalance: true,
+      })
+      date = nextRecurringIncomeDate(date, income.frequency, income.payment_day, income.second_payment_day)
+    }
+  }
+  return entries
+}
 
-  const recurringAmountInMonth = (
-    amountCents: number,
-    firstDate: string,
-    frequency: string,
-    paymentDay: number | null,
-    secondPaymentDay: number | null,
-    start: string,
-    end: string,
-  ): number => {
-    let occurrence = firstDate
-    let total = 0
-    let iterations = 0
-    while (occurrence < start && iterations < 120) {
-      occurrence = nextRecurringIncomeDate(occurrence, frequency, paymentDay, secondPaymentDay)
-      iterations += 1
-    }
-    while (occurrence >= start && occurrence < end && iterations < 180) {
-      total += toNumber(amountCents)
-      occurrence = nextRecurringIncomeDate(occurrence, frequency, paymentDay, secondPaymentDay)
-      iterations += 1
-    }
-    return total
+export function getDashboardFutureExpenses(db: Database.Database): DashboardFutureExpensePoint[] {
+  const today = todayIso()
+  const first = `${today.slice(0, 7)}-01`
+  const end = addDays(addMonths(first, 12), -1)
+  const byDate = new Map<string, ForecastEntry[]>()
+  for (const item of [...scheduledIncome(db, today, end), ...scheduledCommitments(db, today, end)]) {
+    // Carry overdue payments into today once, retaining their original due dates for the agenda.
+    const date = item.date < today ? today : item.date
+    const entries = byDate.get(date) ?? []
+    entries.push(item)
+    byDate.set(date, entries)
   }
 
-  return months.map(({ start, label }) => {
-    const end = addMonths(start, 1)
-    const subscriptionCents = subscriptions.reduce((total, subscription) => {
-      if (subscription.instrument_type === 'credit_card') return total
-      return total + recurringAmountInMonth(
-        subscription.amount_cents,
-        subscription.next_billing,
-        subscription.billing_cycle,
-        toNullableNumber(subscription.billing_day),
-        null,
-        start,
-        end,
-      )
-    }, 0)
-    const fixedExpenseCents = fixedExpenses.reduce((total, expense) => {
-      if (expense.instrument_type === 'credit_card' || expense.instrument_type === null) return total
-      const paymentDate = nextMonthlyDateOnOrAfter(start, toNumber(expense.payment_day))
-      if (paymentDate >= end) return total
-      const paid = paidFixedExpenseAmount.get(
-        expense.id,
-        Number(paymentDate.slice(5, 7)),
-        Number(paymentDate.slice(0, 4)),
-      ) as { total_cents: number }
-      return total + Math.max(toNumber(expense.estimated_amount_cents) - toNumber(paid.total_cents), 0)
-    }, 0)
-    const loanPaymentCents = loanPayments.reduce(
-      (total, payment) => payment.payment_date >= start && payment.payment_date < end
-        ? total + toNumber(payment.amount_cents)
-        : total,
-      0,
-    )
-    const cardPaymentCents = cardPayments.reduce(
-      (total, payment) => payment.payment_due_date >= start && payment.payment_due_date < end
-        ? total + toNumber(payment.amount_cents)
-        : total,
-      0,
-    )
-    const recurringIncomeCents = recurringIncomes.reduce(
-      (total, income) => total + recurringAmountInMonth(
-        income.amount_cents,
-        income.next_payment,
-        income.frequency,
-        toNullableNumber(income.payment_day),
-        toNullableNumber(income.second_payment_day),
-        start,
-        end,
-      ),
-      0,
-    )
-    const totalCents = subscriptionCents + fixedExpenseCents + loanPaymentCents + cardPaymentCents
-    projectedAvailableCents += recurringIncomeCents - totalCents
+  const formatter = new Intl.DateTimeFormat(getLocale(), { month: 'short', year: '2-digit', timeZone: 'UTC' })
+  let balance = getInstrumentTotals(db).available
+  return Array.from({ length: 12 }, (_, index) => {
+    const start = addMonths(first, index)
+    const next = addMonths(start, 1)
+    const days: CalendarDay[] = []
+    const totals = { income: 0, subscription: 0, fixed_expense: 0, loan_payment: 0, card_payment: 0 }
+    let total = 0
+    for (let date = start; date < next; date = addDays(date, 1)) {
+      let income = 0
+      let payments = 0
+      const entries = (byDate.get(date) ?? []).map(({ amountCents, ...item }) => {
+        if (item.affectsAvailableBalance) {
+          totals[item.type] += amountCents
+          if (item.type === 'income') income += amountCents
+          else payments += amountCents
+        }
+        return { ...item, amount: amountCents / 100, overdue: item.date < today }
+      })
+      balance += income - payments
+      total += payments
+      days.push({
+        date, entries, income: income / 100, payments: payments / 100,
+        closingBalance: date < today ? null : balance / 100,
+      })
+    }
     return {
-      month: label,
-      subscriptions: subscriptionCents / 100,
-      fixedExpenses: fixedExpenseCents / 100,
-      loanPayments: loanPaymentCents / 100,
-      creditCardPayments: cardPaymentCents / 100,
-      recurringIncome: recurringIncomeCents / 100,
-      total: totalCents / 100,
-      projectedAvailable: projectedAvailableCents / 100,
+      month: formatter.format(new Date(`${start}T00:00:00Z`)),
+      start,
+      asOf: today,
+      days,
+      subscriptions: totals.subscription / 100,
+      fixedExpenses: totals.fixed_expense / 100,
+      loanPayments: totals.loan_payment / 100,
+      creditCardPayments: totals.card_payment / 100,
+      recurringIncome: totals.income / 100,
+      total: total / 100,
+      projectedAvailable: balance / 100,
     }
   })
 }

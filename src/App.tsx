@@ -5,6 +5,7 @@ import { AppSidebar } from './components/AppSidebar'
 import { Loader } from './components/Loader'
 import { useAppControllers } from './hooks/useAppControllers'
 
+const CalendarSection = lazy(() => import('./components/sections/CalendarSection').then((module) => ({ default: module.CalendarSection })))
 const DashboardSection = lazy(() => import('./components/sections/DashboardSection').then((module) => ({ default: module.DashboardSection })))
 const SettingsSection = lazy(() => import('./components/sections/SettingsSection').then((module) => ({ default: module.SettingsSection })))
 const BanksSection = lazy(() => import('./components/sections/BanksSection').then((module) => ({ default: module.BanksSection })))
@@ -30,6 +31,7 @@ export function App() {
     handleSectionChange,
     isSectionLoading,
     databaseController,
+    calendarController,
     dashboardController,
     instrumentsController,
     banksController,
@@ -72,6 +74,9 @@ export function App() {
         <Suspense
           fallback={<Loader />}
         >
+          {activeSection === 'calendar' && (
+            <CalendarSection {...calendarController} />
+          )}
           {activeSection === 'dashboard' ? (
             <DashboardSection
               hasConfig={hasConfig}

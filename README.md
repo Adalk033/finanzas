@@ -121,6 +121,17 @@ reconciliations. These estimates never create statements. Charges without
 dates cannot be forecast. A negative result appears as zero available and
 a separate shortfall. The calculation does not transfer or lock funds.
 
+## Financial calendar
+
+Planning → Financial calendar shows scheduled income and pending commitments
+from today through the end of the next eleven months. Pick a day to see its
+agenda and projected closing balance. Overdue items appear today with their
+original dates. The chart starts from current account and debit balances
+and carries each closing balance into the following month. It includes funds
+earmarked for goals because they are still in the accounts. Payroll deductions
+appear in the agenda without reducing the balance again. The forecast does
+not create movements or anticipate unscheduled spending.
+
 ## Language
 
 Finanzas Lit opens in English by default. Use **Settings → Language** to switch to Español. The app saves the preference locally and reopens Settings in the selected language.

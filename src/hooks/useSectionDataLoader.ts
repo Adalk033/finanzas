@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { AppSection } from '../app/appHelpers'
 
 type SectionLoaders = {
+  loadCalendar: () => Promise<void>
   loadDashboard: () => Promise<void>
   loadBanks: () => Promise<void>
   loadInstruments: () => Promise<void>
@@ -51,6 +52,7 @@ export function useSectionDataLoader(hasConfig: boolean, loaders: SectionLoaders
   }, [hasConfig])
 
   const sectionHandlers: Record<AppSection, () => Promise<void>> = {
+    calendar: loaders.loadCalendar,
     dashboard: async () => {
       await loaders.loadDashboard()
     },

@@ -9,7 +9,7 @@ import { filterNavigationGroups, getNavigationGroups } from '../src/app/navigati
 import { getLanguage, isLanguage, setLanguage, t } from '../src/i18n/catalog.js'
 import { loadLanguage, saveLanguage } from '../electron/language-preference.js'
 import { SIDEBAR_GROUP_IDS, type SidebarPreferences } from '../src/types/navigation.js'
-import type { DashboardCashFlowPoint, DashboardUpcomingCommitments, FinancialInstrument } from '../src/types/domain.js'
+import type { DashboardCashFlowPoint, DashboardFutureExpensePoint, DashboardUpcomingCommitments, FinancialInstrument } from '../src/types/domain.js'
 import {
   backupLocalDb,
   closeLocalDb,
@@ -193,7 +193,8 @@ try {
   assert.equal(t('generated.cardPayment', { name: 'Cuenta personal' }), 'Pago de tarjeta: Cuenta personal')
   const navGroups = getNavigationGroups()
   assert.deepEqual(navGroups.map((group) => group.id), [...SIDEBAR_GROUP_IDS])
-  assert.equal(navGroups.flatMap((group) => group.items).length, 17)
+  assert.equal(navGroups.flatMap((group) => group.items).length, 18)
+  assert.deepEqual(matchingSections('calendario financiero'), ['calendar'])
   assert.deepEqual(filterNavigationGroups('   '), navGroups)
   assert.deepEqual(matchingSections('RÉSPALDO'), ['settings'])
   assert.deepEqual(matchingSections('respal'), ['settings'])
@@ -2000,6 +2001,31 @@ function verifyAvailableFunds(): void {
   })
   assert.equal(funds().items.find((item) => item.estimated)?.amount, 94.50)
   assert.equal(funds().spendableToday, 454.95)
+  const beforeProjection = changes()
+  const forecast = request<DashboardFutureExpensePoint[]>('/dashboard/charts/future-expenses')
+  assert.equal(changes(), beforeProjection)
+  assert.equal(forecast.length, 12)
+  assert.equal(forecast[0].start, '2026-07-01')
+  assert.equal(forecast[11].start, '2027-06-01')
+  assert.equal(forecast[7].days.length, 28)
+  assert.equal(forecast[0].days[16].closingBalance, null)
+  assert.equal(forecast[0].days[17].payments, 60)
+  assert.equal(forecast[0].days[17].entries.some((entry) => entry.overdue && entry.date === '2026-07-10'), true)
+  assert.equal(forecast[0].days[24].income, 9000)
+  assert.equal(forecast[0].subscriptions, 20.02)
+  assert.equal(forecast[0].loanPayments, 0)
+  assert.equal(forecast[0].projectedAvailable, 9839.56)
+  assert.equal(forecast[1].loanPayments, 60.01)
+  assert.equal(forecast[1].creditCardPayments, 94.50)
+  assert.equal(forecast[2].creditCardPayments, 100)
+  assert.equal(forecast[6].creditCardPayments, 100)
+  assert.equal(forecast[7].creditCardPayments, 0)
+  let balance = Math.round(funds().liquidBalance * 100)
+  for (const month of forecast) {
+    balance += Math.round(month.recurringIncome * 100) - Math.round(month.total * 100)
+    assert.equal(month.projectedAvailable, balance / 100)
+    assert.equal(month.days.at(-1)?.closingBalance, balance / 100)
+  }
   request('/statements', 'POST', { instrumentId: card, cutOffDate: '2026-07-24' })
   const afterCut = funds()
   assert.equal(afterCut.items.filter((item) => item.type === 'card_payment').length, 1)
