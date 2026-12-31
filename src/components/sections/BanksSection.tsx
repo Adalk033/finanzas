@@ -1,3 +1,4 @@
+import { t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { FormModal } from '../FormModal'
 import { useState, type SyntheticEvent } from 'react'
@@ -40,8 +41,8 @@ export function BanksSection({
   return (
     <section className="card">
       <header className="card__header">
-        <h2 className="card__title">Bancos</h2>
-        <p className="card__subtitle">Alta, edicion y baja logica de entidades bancarias.</p>
+        <h2 className="card__title">{t('navigation.banks')}</h2>
+        <p className="card__subtitle">{t('common.addEditAndArchiveBanks')}</p>
       </header>
 
       <div className="section-toolbar">
@@ -54,16 +55,16 @@ export function BanksSection({
           setIsFormOpen((value) => !value)
         }}
           icon={isFormVisible ? 'close' : 'plus'}
-          label={isFormVisible ? 'Ocultar formulario' : 'Nuevo banco'}
+          label={isFormVisible ? t('common.hideForm') : t('common.newBank')}
         />
         <div className="section-toolbar__spacer" />
-        <ActionButton iconOnly className="button button--secondary" type="button" disabled={!hasConfig} onClick={onReload} icon="refresh" label="Recargar" />
+        <ActionButton iconOnly className="button button--secondary" type="button" disabled={!hasConfig} onClick={onReload} icon="refresh" label={t('common.reload')} />
       </div>
 
       {isFormVisible ? (
-        <FormModal title={editingBankId === null ? "Nuevo banco" : "Editar banco"} onClose={() => { onReset(); setIsFormOpen(false) }} error={bankError} message={bankMessage}>
+        <FormModal title={editingBankId === null ? t('common.newBank') : t('common.editBank')} onClose={() => { onReset(); setIsFormOpen(false) }} error={bankError} message={bankMessage}>
           <form className="form-grid" onSubmit={onSubmit}>
-            <label className="form-grid__field" htmlFor="bankName">Nombre del banco</label>
+            <label className="form-grid__field" htmlFor="bankName">{t('common.bankName')}</label>
             <input
               id="bankName"
               className="form-grid__input"
@@ -74,7 +75,7 @@ export function BanksSection({
               required
             />
 
-            <label className="form-grid__field" htmlFor="bankShortName">Nombre corto</label>
+            <label className="form-grid__field" htmlFor="bankShortName">{t('field.shortName')}</label>
             <input
               id="bankShortName"
               className="form-grid__input"
@@ -87,9 +88,9 @@ export function BanksSection({
             <div className="form-grid__actions">
               <ActionButton className="button button--primary" type="submit" disabled={!hasConfig}
                 icon="save"
-                label={editingBankId === null ? 'Crear banco' : 'Guardar cambios'}
+                label={editingBankId === null ? t('common.createBank') : t('common.saveChanges')}
               />
-              <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset} icon="reset" label="Limpiar" />
+              <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset} icon="reset" label={t('common.clear')} />
             </div>
           </form>
         </FormModal>
@@ -102,20 +103,20 @@ export function BanksSection({
         <table className="table">
           <thead>
             <tr>
-              <th>Nombre</th>
-              <th>Nombre corto</th>
-              <th>Acciones</th>
+              <th>{t('field.name')}</th>
+              <th>{t('field.shortName')}</th>
+              <th>{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody>
             {isBanksLoading ? (
               <tr>
-                <td colSpan={3}>Cargando bancos...</td>
+                <td colSpan={3}>{t('common.loadingBanks')}</td>
               </tr>
             ) : null}
             {!isBanksLoading && banks.length === 0 ? (
               <tr>
-                <td colSpan={3}>No hay bancos registrados.</td>
+                <td colSpan={3}>{t('common.noBanksRecorded')}</td>
               </tr>
             ) : null}
             {!isBanksLoading
@@ -125,8 +126,8 @@ export function BanksSection({
                   <td>{bank.shortName ?? '-'}</td>
                   <td>
                     <div className="table__actions">
-                      <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => onEdit(bank)} icon="edit" label="Editar" />
-                      <ActionButton iconOnly className="button button--danger" type="button" onClick={() => onDelete(bank.id)} icon="trash" label="Eliminar" />
+                      <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => onEdit(bank)} icon="edit" label={t('common.edit')} />
+                      <ActionButton iconOnly className="button button--danger" type="button" onClick={() => onDelete(bank.id)} icon="trash" label={t('common.delete')} />
                     </div>
                   </td>
                 </tr>

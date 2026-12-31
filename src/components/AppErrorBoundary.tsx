@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { ActionButton } from './ActionButton'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import '../App.css'
@@ -51,14 +52,14 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
       <div className="settings-screen settings-screen--centered">
         <section className="card error-boundary__card">
           <header className="card__header">
-            <h1 className="card__title">Ocurrio un error inesperado</h1>
+            <h1 className="card__title">{t('common.anUnexpectedErrorOccurred')}</h1>
             <p className="card__subtitle">
-              Puedes recargar la aplicacion para recuperar la sesion.
+              {t('appErrorBoundary.reloadTheAppToRecoverYourSession')}
             </p>
           </header>
-          <p className="message message--error">Identificador del error: {this.state.errorId}</p>
+          <p className="message message--error">{t('common.errorId')}{' '}{this.state.errorId}</p>
           <div className="form-grid__actions error-boundary__actions">
-            <ActionButton iconOnly type="button" className="button button--primary" onClick={this.handleReload} icon="refresh" label="Recargar aplicacion" />
+            <ActionButton iconOnly type="button" className="button button--primary" onClick={this.handleReload} icon="refresh" label={t('common.reloadApp')} />
           </div>
         </section>
       </div>

@@ -1,3 +1,4 @@
+import { t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { FormModal } from '../FormModal'
 import { useState, type SyntheticEvent } from 'react'
@@ -76,15 +77,15 @@ export function CategoriesSection({
   return (
     <section className="card">
       <header className="card__header">
-        <h2 className="card__title">Categorias y Subcategorias</h2>
-        <p className="card__subtitle">Crea, edita y elimina categorías con sus subcategorías.</p>
+        <h2 className="card__title">{t('common.categoriesAndSubcategories')}</h2>
+        <p className="card__subtitle">{t('categories.createEditAndDeleteCategoriesAndTheirSubcategories')}</p>
       </header>
 
       <div className="category-layout">
         <section className="mini-card">
           <header className="mini-card__header">
-            <h3 className="mini-card__title">Categoria</h3>
-            <p className="mini-card__subtitle">Define el grupo principal que se usara en gastos e ingresos.</p>
+            <h3 className="mini-card__title">{t('common.category')}</h3>
+            <p className="mini-card__subtitle">{t('categories.setTheMainGroupForExpensesAndIncome')}</p>
           </header>
 
           <div className="section-toolbar">
@@ -97,47 +98,47 @@ export function CategoriesSection({
               setIsCategoryFormOpen((value) => !value)
             }}
               icon={isCategoryFormVisible ? 'close' : 'plus'}
-              label={isCategoryFormVisible ? 'Ocultar formulario' : 'Nueva categoria'}
+              label={isCategoryFormVisible ? t('common.hideForm') : t('common.newCategory')}
             />
             <div className="section-toolbar__spacer" />
             <ActionButton iconOnly className="button button--secondary" type="button" disabled={!hasConfig} onClick={onReload}
               icon="refresh"
-              label="Recargar"
+              label={t('common.reload')}
             />
           </div>
 
           {isCategoryFormVisible ? (
-            <FormModal title={editingCategoryId === null ? "Nueva categoría" : "Editar categoría"} onClose={() => { onCategoryReset(); setIsCategoryFormOpen(false) }} error={categoryError} message={categoryMessage}>
+            <FormModal title={editingCategoryId === null ? t('common.newCategory') : t('common.editCategory')} onClose={() => { onCategoryReset(); setIsCategoryFormOpen(false) }} error={categoryError} message={categoryMessage}>
               <form className="form-grid" onSubmit={onCategorySubmit}>
-                <label className="form-grid__field" htmlFor="categoryName">Nombre</label>
+                <label className="form-grid__field" htmlFor="categoryName">{t('field.name')}</label>
                 <input
                   id="categoryName"
                   className="form-grid__input"
                   type="text"
                   value={categoryForm.name}
                   onChange={(event) => onCategoryFormChange({ ...categoryForm, name: event.target.value })}
-                  placeholder="Alimentacion"
+                  placeholder={t('common.food')}
                   required
                 />
 
-                <label className="form-grid__field" htmlFor="categoryType">Tipo</label>
+                <label className="form-grid__field" htmlFor="categoryType">{t('field.type')}</label>
                 <select
                   id="categoryType"
                   className="form-grid__input"
                   value={categoryForm.type}
                   onChange={(event) => onCategoryFormChange({ ...categoryForm, type: event.target.value as CategoryType })}
                 >
-                  <option value="expense">Gasto</option>
-                  <option value="income">Ingreso</option>
-                  <option value="both">Ambos</option>
+                  <option value="expense">{t('common.expense')}</option>
+                  <option value="income">{t('common.income')}</option>
+                  <option value="both">{t('common.both')}</option>
                 </select>
 
                 <div className="form-grid__actions">
                   <ActionButton className="button button--primary" type="submit" disabled={!hasConfig}
                     icon="save"
-                    label={editingCategoryId === null ? 'Crear categoria' : 'Guardar cambios'}
+                    label={editingCategoryId === null ? t('common.createCategory') : t('common.saveChanges')}
                   />
-                  <ActionButton iconOnly className="button button--secondary" type="button" onClick={onCategoryReset} icon="reset" label="Limpiar" />
+                  <ActionButton iconOnly className="button button--secondary" type="button" onClick={onCategoryReset} icon="reset" label={t('common.clear')} />
                 </div>
               </form>
             </FormModal>
@@ -149,8 +150,8 @@ export function CategoriesSection({
 
         <section className="mini-card">
           <header className="mini-card__header">
-            <h3 className="mini-card__title">Subcategoria</h3>
-            <p className="mini-card__subtitle">Cada subcategoria vive dentro de una categoria existente.</p>
+            <h3 className="mini-card__title">{t('common.subcategory')}</h3>
+            <p className="mini-card__subtitle">{t('categories.eachSubcategoryBelongsToAnExistingCategory')}</p>
           </header>
 
           <div className="section-toolbar">
@@ -163,19 +164,19 @@ export function CategoriesSection({
               setIsSubcategoryFormOpen((value) => !value)
             }}
               icon={isSubcategoryFormVisible ? 'close' : 'plus'}
-              label={isSubcategoryFormVisible ? 'Ocultar formulario' : 'Nueva subcategoria'}
+              label={isSubcategoryFormVisible ? t('common.hideForm') : t('common.newSubcategory')}
             />
             <div className="section-toolbar__spacer" />
             <ActionButton iconOnly className="button button--secondary" type="button" disabled={!hasConfig} onClick={onReload}
               icon="refresh"
-              label="Recargar"
+              label={t('common.reload')}
             />
           </div>
 
           {isSubcategoryFormVisible ? (
-            <FormModal title={editingSubcategoryId === null ? "Nueva subcategoría" : "Editar subcategoría"} onClose={() => { onSubcategoryReset(); setIsSubcategoryFormOpen(false) }} error={subcategoryError} message={subcategoryMessage}>
+            <FormModal title={editingSubcategoryId === null ? t('common.newSubcategory') : t('common.editSubcategory')} onClose={() => { onSubcategoryReset(); setIsSubcategoryFormOpen(false) }} error={subcategoryError} message={subcategoryMessage}>
               <form className="form-grid" onSubmit={onSubcategorySubmit}>
-                <label className="form-grid__field" htmlFor="subcategoryCategory">Categoria</label>
+                <label className="form-grid__field" htmlFor="subcategoryCategory">{t('common.category')}</label>
                 <select
                   id="subcategoryCategory"
                   className="form-grid__input"
@@ -183,24 +184,24 @@ export function CategoriesSection({
                   onChange={(event) => onSubcategoryFormChange({ ...subcategoryForm, categoryId: Number(event.target.value) })}
                   required
                 >
-                  <option value={0}>Selecciona categoria</option>
+                  <option value={0}>{t('common.selectACategory')}</option>
                   {categoryOptions.map((category) => (
                     <option key={category.id} value={category.id}>{category.name}</option>
                   ))}
                 </select>
 
-                <label className="form-grid__field" htmlFor="subcategoryName">Nombre</label>
+                <label className="form-grid__field" htmlFor="subcategoryName">{t('field.name')}</label>
                 <input
                   id="subcategoryName"
                   className="form-grid__input"
                   type="text"
                   value={subcategoryForm.name}
                   onChange={(event) => onSubcategoryFormChange({ ...subcategoryForm, name: event.target.value })}
-                  placeholder="Despensa"
+                  placeholder={t('common.groceries')}
                   required
                 />
 
-                <label className="form-grid__field" htmlFor="subcategoryIcon">Icono (Lucide)</label>
+                <label className="form-grid__field" htmlFor="subcategoryIcon">{t('common.iconLucide')}</label>
                 <input
                   id="subcategoryIcon"
                   className="form-grid__input"
@@ -213,9 +214,9 @@ export function CategoriesSection({
                 <div className="form-grid__actions">
                   <ActionButton className="button button--primary" type="submit" disabled={!hasConfig || categories.length === 0}
                     icon="save"
-                    label={editingSubcategoryId === null ? 'Crear subcategoria' : 'Guardar cambios'}
+                    label={editingSubcategoryId === null ? t('common.createSubcategory') : t('common.saveChanges')}
                   />
-                  <ActionButton iconOnly className="button button--secondary" type="button" onClick={onSubcategoryReset} icon="reset" label="Limpiar" />
+                  <ActionButton iconOnly className="button button--secondary" type="button" onClick={onSubcategoryReset} icon="reset" label={t('common.clear')} />
                 </div>
               </form>
             </FormModal>
@@ -227,8 +228,8 @@ export function CategoriesSection({
       </div>
 
       <div className="category-list">
-        {isCategoriesLoading ? <p className="card__subtitle">Cargando categorias...</p> : null}
-        {!isCategoriesLoading && categories.length === 0 ? <p className="card__subtitle">No hay categorias registradas.</p> : null}
+        {isCategoriesLoading ? <p className="card__subtitle">{t('common.loadingCategories')}</p> : null}
+        {!isCategoriesLoading && categories.length === 0 ? <p className="card__subtitle">{t('common.noCategoriesRecorded')}</p> : null}
 
         {!isCategoriesLoading
           ? categories.map((category) => (
@@ -237,12 +238,12 @@ export function CategoriesSection({
                 <div>
                   <h3 className="category-card__title">{category.name}</h3>
                   <p className="category-card__meta">
-                    {getCategoryTypeLabel(category.type)} · {category.subcategories.length} subcategorias
+                    {getCategoryTypeLabel(category.type)} · {category.subcategories.length} {t('common.subcategories')}
                   </p>
                 </div>
                 <div className="category-card__badges">
-                  {category.isSystem ? <span className="badge badge--info">Sistema</span> : null}
-                  {category.canDelete ? <span className="badge badge--success">Eliminable</span> : <span className="badge badge--warning">Protegida</span>}
+                  {category.isSystem ? <span className="badge badge--info">{t('common.system')}</span> : null}
+                  {category.canDelete ? <span className="badge badge--success">{t('common.canBeDeleted')}</span> : <span className="badge badge--warning">{t('common.protected')}</span>}
                 </div>
               </header>
 
@@ -250,15 +251,15 @@ export function CategoriesSection({
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>Subcategoria</th>
-                      <th>Icono</th>
-                      <th>Acciones</th>
+                      <th>{t('common.subcategory')}</th>
+                      <th>{t('common.icon')}</th>
+                      <th>{t('common.actions')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {category.subcategories.length === 0 ? (
                       <tr>
-                        <td colSpan={3}>No hay subcategorias en esta categoria.</td>
+                        <td colSpan={3}>{t('common.noSubcategoriesInThisCategory')}</td>
                       </tr>
                     ) : null}
                     {category.subcategories.map((subcategory) => (
@@ -269,11 +270,11 @@ export function CategoriesSection({
                           <div className="table__actions">
                             <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => onEditSubcategory(subcategory)}
                               icon="edit"
-                              label="Editar"
+                              label={t('common.edit')}
                             />
                             <ActionButton iconOnly className="button button--danger" type="button" onClick={() => onDeleteSubcategory(subcategory.id)}
                               icon="trash"
-                              label="Eliminar"
+                              label={t('common.delete')}
                             />
                           </div>
                         </td>
@@ -286,11 +287,11 @@ export function CategoriesSection({
               <div className="category-card__actions">
                 <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => onEditCategory(category)}
                   icon="edit"
-                  label="Editar categoria"
+                  label={t('common.editCategory')}
                 />
                 <ActionButton iconOnly className="button button--danger" type="button" disabled={!category.canDelete} onClick={() => onDeleteCategory(category.id)}
                   icon="trash"
-                  label="Eliminar categoria"
+                  label={t('common.deleteCategory')}
                 />
               </div>
             </article>

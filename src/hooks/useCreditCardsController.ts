@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useEffect, useMemo, useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import {
@@ -136,7 +137,7 @@ export function useCreditCardsController({
     setStatementError('')
     const result = await apiClient.getStatements()
     if (!result.success) {
-      setStatementError(result.error ?? 'No se pudieron cargar los estados de cuenta.')
+      setStatementError(result.error ?? t('feedback.statementsCouldNotBeLoaded'))
     } else {
       setStatements(result.data ?? [])
     }
@@ -148,7 +149,7 @@ export function useCreditCardsController({
     setTransferError('')
     const result = await apiClient.getTransfers()
     if (!result.success) {
-      setTransferError(result.error ?? 'No se pudieron cargar las transferencias.')
+      setTransferError(result.error ?? t('feedback.transfersCouldNotBeLoaded'))
     } else {
       setTransfers(result.data ?? [])
     }
@@ -163,7 +164,7 @@ export function useCreditCardsController({
     setIsCardMovementsLoading(true)
     const result = await apiClient.getTransactions({ instrumentIds: [cardId] })
     if (!result.success) {
-      setActionError(result.error ?? 'No se pudieron cargar los movimientos de la tarjeta.')
+      setActionError(result.error ?? t('feedback.cardTransactionsCouldNotBeLoaded'))
     } else {
       setCardMovements(result.data ?? [])
     }
@@ -180,7 +181,7 @@ export function useCreditCardsController({
       if (result.success) {
         setCardMovements(result.data ?? [])
       } else {
-        setActionError(result.error ?? 'No se pudieron cargar los movimientos de la tarjeta.')
+        setActionError(result.error ?? t('feedback.cardTransactionsCouldNotBeLoaded'))
       }
     })
     return () => {
@@ -228,23 +229,23 @@ export function useCreditCardsController({
       msiMonths: purchaseForm.isMsi ? purchaseForm.msiMonths : null,
     }
     if (payload.instrumentId < 1) {
-      setActionError('Selecciona una tarjeta.')
+      setActionError(t('feedback.selectACard'))
       return
     }
     if (payload.amount <= 0 || !payload.transactionDate) {
-      setActionError('Captura un monto y una fecha válidos.')
+      setActionError(t('feedback.enterAValidAmountAndDate'))
       return
     }
     if (payload.isMsi && (!Number.isSafeInteger(payload.msiMonths) || (payload.msiMonths ?? 0) < 2)) {
-      setActionError('Ingresa un número entero de meses desde 2 para la compra a MSI.')
+      setActionError(t('feedback.enterAWholeNumberOfAtLeast2'))
       return
     }
     const result = await apiClient.createTransaction(payload)
     if (!result.success) {
-      setActionError(result.error ?? 'No se pudo registrar la compra.')
+      setActionError(result.error ?? t('feedback.thePurchaseCouldNotBeRecorded'))
       return
     }
-    setActionMessage('Compra registrada correctamente.')
+    setActionMessage(t('feedback.purchaseRecordedSuccessfully'))
     resetPurchaseForm()
     await Promise.all([loadInstruments(), loadStatements(), loadCardMovements(payload.instrumentId)])
   }
@@ -276,30 +277,30 @@ export function useCreditCardsController({
       type: 'card_payment',
       statementId: null,
       loanId: null,
-      description: cardPaymentForm.description.trim() || `Abono a ${selectedCard?.name ?? 'tarjeta'}`,
+      description: cardPaymentForm.description.trim() || t('feedback.paymentTo', { p0: selectedCard?.name ?? 'tarjeta' }),
       notes: cardPaymentForm.notes.trim(),
     }
     if (payload.sourceInstrumentId < 1 || payload.destinationInstrumentId < 1) {
-      setActionError('Selecciona la cuenta de débito desde la que realizarás el abono.')
+      setActionError(t('feedback.selectTheDebitAccountYouWantToPay'))
       return
     }
     if (payload.amount <= 0 || !payload.transferDate) {
-      setActionError('Captura un monto de abono y una fecha válidos.')
+      setActionError(t('feedback.enterAValidPaymentAmountAndDate'))
       return
     }
     const result = await apiClient.createTransfer(payload)
     if (!result.success) {
-      setActionError(result.error ?? 'No se pudo registrar el abono.')
+      setActionError(result.error ?? t('feedback.thePaymentCouldNotBeRecorded'))
       return
     }
-    setActionMessage('Abono registrado y aplicado a la tarjeta.')
+    setActionMessage(t('feedback.paymentRecordedAndAppliedToTheCard'))
     resetCardPaymentForm()
     await Promise.all([loadInstruments(), loadStatements(), loadTransfers()])
   }
 
   const reconcileCreditCard = async (payload: ReconciliationInput): Promise<boolean> => {
     if (resolvedSelectedCardId < 1) {
-      setActionError('Selecciona una tarjeta de crédito.')
+      setActionError(t('feedback.selectACreditCard'))
       return false
     }
 
@@ -307,11 +308,11 @@ export function useCreditCardsController({
     setActionMessage('')
     const result = await apiClient.reconcileInstrument(resolvedSelectedCardId, payload)
     if (!result.success) {
-      setActionError(result.error ?? 'No se pudo conciliar el saldo de la tarjeta.')
+      setActionError(result.error ?? t('feedback.theCardBalanceCouldNotBeReconciled'))
       return false
     }
 
-    setActionMessage('Saldo conciliado mediante un ajuste auditable.')
+    setActionMessage(t('feedback.balanceReconciledWithAnAdjustmentRecordedInThe'))
     await Promise.all([
       loadInstruments(),
       loadStatements(),
@@ -325,7 +326,7 @@ export function useCreditCardsController({
     setStatementError('')
     const result = await apiClient.getStatementMovements(statement.id)
     if (!result.success) {
-      setStatementError(result.error ?? 'No se pudo cargar el detalle del estado.')
+      setStatementError(result.error ?? t('feedback.statementDetailsCouldNotBeLoaded'))
     } else {
       setSelectedStatementDetail(statement)
       setStatementMovements(result.data ?? [])
@@ -356,10 +357,10 @@ export function useCreditCardsController({
     setStatementMessage('')
     const result = await apiClient.updateStatement(editingStatementId, statementUpdateForm)
     if (!result.success) {
-      setStatementError(result.error ?? 'No se pudo actualizar el estado de cuenta.')
+      setStatementError(result.error ?? t('feedback.theStatementCouldNotBeUpdated'))
       return
     }
-    setStatementMessage('Datos del estado actualizados.')
+    setStatementMessage(t('feedback.statementDetailsUpdated'))
     resetStatementUpdateForm()
     await loadStatements()
   }
@@ -415,22 +416,22 @@ export function useCreditCardsController({
       notes: transferForm.notes.trim(),
     }
     if (payload.sourceInstrumentId < 1 || payload.destinationInstrumentId < 1) {
-      setTransferError('Selecciona una cuenta de origen y una de destino.')
+      setTransferError(t('feedback.selectASourceAccountAndADestinationAccount'))
       return
     }
     if (payload.sourceInstrumentId === payload.destinationInstrumentId || payload.amount <= 0) {
-      setTransferError('Elige cuentas diferentes y un monto mayor a cero.')
+      setTransferError(t('feedback.chooseDifferentAccountsAndAnAmountGreaterThan'))
       return
     }
     const result = editingTransferId === null
       ? await apiClient.createTransfer(payload)
       : await apiClient.updateTransfer(editingTransferId, payload)
     if (!result.success) {
-      setTransferError(result.error ?? 'No se pudo guardar la transferencia.')
+      setTransferError(result.error ?? t('feedback.theTransferCouldNotBeSaved'))
       return
     }
     setTransferMessage(
-      editingTransferId === null ? 'Transferencia registrada.' : 'Transferencia actualizada.',
+      editingTransferId === null ? t('feedback.transferRecorded') : t('feedback.transferUpdated'),
     )
     resetTransferForm()
     await Promise.all([loadInstruments(), loadTransfers()])
@@ -441,10 +442,10 @@ export function useCreditCardsController({
     setTransferMessage('')
     const result = await apiClient.deleteTransfer(id)
     if (!result.success) {
-      setTransferError(result.error ?? 'No se pudo eliminar la transferencia.')
+      setTransferError(result.error ?? t('feedback.theTransferCouldNotBeDeleted'))
       return
     }
-    setTransferMessage('Transferencia eliminada y saldos revertidos.')
+    setTransferMessage(t('feedback.transferDeletedAndBalanceChangesReversed'))
     if (editingTransferId === id) resetTransferForm()
     await Promise.all([loadInstruments(), loadTransfers()])
   }

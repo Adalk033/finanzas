@@ -1,3 +1,4 @@
+import { getLocale, t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import {
   Bar,
@@ -43,29 +44,29 @@ type DashboardSectionProps = {
 }
 
 const DASHBOARD_EXPENSE_PERIOD_OPTIONS: Array<{ value: DashboardExpensePeriod; label: string }> = [
-  { value: 'current_month', label: 'Mes actual' },
-  { value: 'previous_month', label: 'Mes pasado' },
-  { value: 'last_3_months', label: 'Últimos 3 meses' },
-  { value: 'last_year', label: 'Último año' },
+  { value: 'current_month', label: t('common.currentMonth') },
+  { value: 'previous_month', label: t('common.lastMonth') },
+  { value: 'last_3_months', label: t('common.past3Months') },
+  { value: 'last_year', label: t('common.pastYear') },
 ]
 
 const DASHBOARD_BALANCE_EVOLUTION_PERIOD_OPTIONS: Array<{ value: DashboardBalanceEvolutionPeriod; label: string }> = [
-  { value: 'one_month', label: '1 mes' },
-  { value: 'three_months', label: '3 meses' },
-  { value: 'six_months', label: '6 meses' },
+  { value: 'one_month', label: t('common.1Month') },
+  { value: 'three_months', label: t('common.3Months') },
+  { value: 'six_months', label: t('common.6Months') },
 ]
 
-const savingsPercentageFormatter = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 })
+const savingsPercentageFormatter = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 })
 
 function formatSavingsPercentage(value: number): string {
   return `${savingsPercentageFormatter.format(value)}%`
 }
 
 const COMMITMENT_TYPE_LABELS: Record<DashboardUpcomingCommitment['type'], string> = {
-  subscription: 'Suscripcion',
-  fixed_expense: 'Gasto fijo',
-  loan_payment: 'Prestamo',
-  card_payment: 'Tarjeta',
+  subscription: t('common.subscription'),
+  fixed_expense: t('common.fixedExpense'),
+  loan_payment: t('common.loan'),
+  card_payment: t('common.card'),
 }
 
 export function DashboardSection({
@@ -93,80 +94,79 @@ export function DashboardSection({
     <section className="card dashboard-page">
       <header className="card__header dashboard-header">
         <div>
-          <p className="dashboard-header__eyebrow">Resumen personal</p>
+          <p className="dashboard-header__eyebrow">{t('common.personalOverview')}</p>
           <h2 className="card__title"></h2>
           <p className="card__subtitle"></p>
         </div>
         <ActionButton iconOnly className="button button--secondary dashboard-header__reload" type="button" disabled={!hasConfig || isDashboardLoading} onClick={onReload}
           icon="refresh"
-          label={isDashboardLoading ? 'Cargando...' : 'Recargar'}
+          label={isDashboardLoading ? t('common.loading') : t('common.reload')}
         />
       </header>
 
-      {!hasConfig ? <p className="message message--info">Abre la aplicacion de escritorio para acceder a tus datos locales.</p> : null}
-      {isDashboardLoading ? <p className="message message--info">Cargando resumen y gráficas...</p> : null}
+      {!hasConfig ? <p className="message message--info">{t('dashboard.openTheDesktopAppToAccessYourLocal')}</p> : null}
+      {isDashboardLoading ? <p className="message message--info">{t('common.loadingOverviewAndCharts')}</p> : null}
       {dashboardError ? <p className="message message--error">{dashboardError}</p> : null}
       {hasConfig
         && dashboardSummary.totalAvailable === 0
         && dashboardSummary.totalCreditDebt === 0
         && dashboardSummary.totalLoanDebt === 0 ? (
           <p className="message message--info">
-            Para comenzar: crea un banco, registra tus cuentas con su saldo inicial y agrega tus movimientos.
-            Despues usa Conciliar para ajustar el saldo sin sobrescribir el historial.
+            {t('dashboard.toGetStartedCreateABankAddYour')}
           </p>
         ) : null}
 
       <div className="dashboard-primary-metrics">
         <article className="summary-card summary-card--primary">
-          <p className="summary-card__label">Dinero disponible</p>
+          <p className="summary-card__label">{t('common.availableFunds')}</p>
           <p className="summary-card__value summary-card__value--positive">
             {formatCurrency(dashboardSummary.totalAvailable)}
           </p>
-          <p className="summary-card__hint">Saldo que puedes usar hoy</p>
+          <p className="summary-card__hint">{t('common.balanceYouCanUseToday')}</p>
         </article>
         <article className="summary-card summary-card--primary">
-          <p className="summary-card__label">Balance neto</p>
+          <p className="summary-card__label">{t('common.netBalance')}</p>
           <p className={`summary-card__value ${dashboardSummary.netBalance >= 0 ? 'summary-card__value--positive' : 'summary-card__value--negative'}`}>
             {formatCurrency(dashboardSummary.netBalance)}
           </p>
-          <p className="summary-card__hint">Lo que queda después de tus deudas</p>
+          <p className="summary-card__hint">{t('common.whatRemainsAfterYourDebts')}</p>
         </article>
       </div>
 
       <div className="dashboard-secondary-metrics">
         <article className="summary-card summary-card--secondary">
-          <p className="summary-card__label">Deuda en TDC</p>
+          <p className="summary-card__label">{t('common.creditCardDebt')}</p>
           <p className="summary-card__value summary-card__value--warning">{formatCurrency(dashboardSummary.totalCreditDebt)}</p>
         </article>
         <article className="summary-card summary-card--secondary">
-          <p className="summary-card__label">Deuda en préstamos</p>
+          <p className="summary-card__label">{t('common.loanDebt')}</p>
           <p className="summary-card__value summary-card__value--warning">{formatCurrency(dashboardSummary.totalLoanDebt)}</p>
         </article>
         <article className="summary-card summary-card--secondary">
-          <p className="summary-card__label">Crédito disponible</p>
+          <p className="summary-card__label">{t('common.availableCredit')}</p>
           <p className="summary-card__value summary-card__value--credit">{formatCurrency(dashboardSummary.totalAvailableCredit)}</p>
         </article>
       </div>
 
       <article className="dashboard-commitments">
         <header className="mini-card__header">
-          <h3 className="mini-card__title">Proximos 30 dias</h3>
-          <p className="mini-card__subtitle">Pagos y cargos programados que conviene tener considerados.</p>
+          <h3 className="mini-card__title">{t('common.next30Days')}</h3>
+          <p className="mini-card__subtitle">{t('dashboard.scheduledPaymentsAndChargesToAccountFor')}</p>
         </header>
         <div className="dashboard-commitments__summary">
           <div>
-            <p className="summary-card__label">Compromisos estimados</p>
+            <p className="summary-card__label">{t('common.estimatedCommitments')}</p>
             <p className="summary-card__value summary-card__value--warning">{formatCurrency(dashboardUpcomingCommitments.total)}</p>
           </div>
           <div>
-            <p className="summary-card__label">Disponible despues de compromisos</p>
+            <p className="summary-card__label">{t('common.availableAfterCommitments')}</p>
             <p className={`summary-card__value ${dashboardUpcomingCommitments.availableAfterCommitments >= 0 ? 'summary-card__value--positive' : 'summary-card__value--negative'}`}>
               {formatCurrency(dashboardUpcomingCommitments.availableAfterCommitments)}
             </p>
           </div>
         </div>
         {dashboardUpcomingCommitments.items.length === 0 ? (
-          <p className="card__subtitle">No hay pagos o cargos programados para los proximos 30 dias.</p>
+          <p className="card__subtitle">{t('dashboard.noPaymentsOrChargesAreScheduledInThe')}</p>
         ) : (
           <div className="dashboard-commitments__list">
             {dashboardUpcomingCommitments.items.slice(0, 6).map((commitment) => (
@@ -176,14 +176,14 @@ export function DashboardSection({
                   <p className="dashboard-commitment__name">{commitment.name}</p>
                   <p className="dashboard-commitment__meta">
                     {COMMITMENT_TYPE_LABELS[commitment.type]}{commitment.instrumentName ? ` · ${commitment.instrumentName}` : ''}
-                    {!commitment.affectsAvailableBalance ? ' · Descontado del ingreso' : ''}
+                    {!commitment.affectsAvailableBalance ? t('common.deductedFromIncome') : ''}
                   </p>
                 </div>
                 <strong className="dashboard-commitment__amount">{formatCurrency(commitment.amount)}</strong>
               </div>
             ))}
             {dashboardUpcomingCommitments.items.length > 6 ? (
-              <p className="card__subtitle">Y {dashboardUpcomingCommitments.items.length - 6} compromisos mas en los proximos 30 dias.</p>
+              <p className="card__subtitle">{t('dashboard.moreCommitments', { count: dashboardUpcomingCommitments.items.length - 6 })}</p>
             ) : null}
           </div>
         )}
@@ -192,9 +192,9 @@ export function DashboardSection({
       <div className="dashboard-charts">
         <article className="mini-card">
           <header className="mini-card__header dashboard-expenses-header">
-            <h3 className="mini-card__title">Gasto por categoria</h3>
+            <h3 className="mini-card__title">{t('common.spendingByCategory')}</h3>
             <div className="filter-actions filter-actions--period">
-              <nav className="dashboard-expense-periods" aria-label="Periodo de gasto por categoría">
+              <nav className="dashboard-expense-periods" aria-label={t('common.spendingPeriodByCategory')}>
                 {DASHBOARD_EXPENSE_PERIOD_OPTIONS.map((option) => (
                   <button
                     key={option.value}
@@ -213,7 +213,7 @@ export function DashboardSection({
             </div>
           </header>
           {dashboardExpensesByCategory.length === 0 ? (
-            <p className="card__subtitle">Sin datos para el periodo seleccionado.</p>
+            <p className="card__subtitle">{t('common.noDataForTheSelectedPeriod')}</p>
           ) : (
             <div className="chart-box">
               <ResponsiveContainer width="100%" height="100%">
@@ -239,7 +239,7 @@ export function DashboardSection({
                     tickLine={false}
                   />
                   <Tooltip formatter={(value) => formatCurrency(Number(value))} />
-                  <Bar dataKey="total" fill="var(--color-chart-expense)" fillOpacity={0.88} name="Gasto" />
+                  <Bar dataKey="total" fill="var(--color-chart-expense)" fillOpacity={0.88} name={t('common.expense')} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -248,11 +248,11 @@ export function DashboardSection({
 
         <article className="mini-card">
           <header className="mini-card__header">
-            <h3 className="mini-card__title">Flujo de efectivo y gasto reconocido</h3>
-            <p className="mini-card__subtitle">Incluye conciliaciones como ingreso o gasto. Los ajustes de tarjetas de crédito no representan entradas o salidas de efectivo.</p>
+            <h3 className="mini-card__title">{t('common.cashFlowAndRecognizedSpending')}</h3>
+            <p className="mini-card__subtitle">{t('dashboard.reconciliationsAreIncludedAsIncomeOrExpensesCredit')}</p>
           </header>
           {dashboardCashFlow.length === 0 ? (
-            <p className="card__subtitle">No hay datos suficientes para el flujo mensual.</p>
+            <p className="card__subtitle">{t('dashboard.insufficientDataForMonthlyCashFlow')}</p>
           ) : (
             <div className="chart-box">
               <ResponsiveContainer width="100%" height="100%">
@@ -262,10 +262,10 @@ export function DashboardSection({
                   <YAxis width={100} tickFormatter={formatCurrency} stroke="var(--color-chart-axis)" tick={{ fill: 'var(--color-chart-label)', fontSize: 11 }} tickLine={false} />
                   <Tooltip formatter={(value) => typeof value === 'number' ? formatCurrency(value) : '-'} />
                   <Legend />
-                  <Bar dataKey="income" fill="var(--color-chart-income)" fillOpacity={0.88} name="Ingresos reconocidos" />
-                  <Bar dataKey="expense" fill="var(--color-chart-expense)" fillOpacity={0.88} name="Gasto reconocido" />
-                  <Bar dataKey="debtPayments" fill="var(--color-chart-debt)" fillOpacity={0.88} name="Pagos de deuda" />
-                  <Line type="monotone" dataKey="netCashFlow" stroke="var(--color-chart-net)" strokeWidth={2.4} name="Flujo neto" />
+                  <Bar dataKey="income" fill="var(--color-chart-income)" fillOpacity={0.88} name={t('common.recognizedIncome')} />
+                  <Bar dataKey="expense" fill="var(--color-chart-expense)" fillOpacity={0.88} name={t('common.recognizedSpending')} />
+                  <Bar dataKey="debtPayments" fill="var(--color-chart-debt)" fillOpacity={0.88} name={t('common.debtPayments')} />
+                  <Line type="monotone" dataKey="netCashFlow" stroke="var(--color-chart-net)" strokeWidth={2.4} name={t('common.netCashFlow')} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -274,9 +274,9 @@ export function DashboardSection({
 
         <article className="mini-card">
           <header className="mini-card__header dashboard-balance-evolution-header">
-            <h3 className="mini-card__title">Evolucion de saldo por cuenta</h3>
+            <h3 className="mini-card__title">{t('common.balanceHistoryByAccount')}</h3>
             <div className="filter-actions filter-actions--period">
-              <nav className="dashboard-balance-evolution-periods" aria-label="Periodo de evolución de saldo por cuenta">
+              <nav className="dashboard-balance-evolution-periods" aria-label={t('common.balanceHistoryPeriodByAccount')}>
                 {DASHBOARD_BALANCE_EVOLUTION_PERIOD_OPTIONS.map((option) => (
                   <button
                     key={option.value}
@@ -295,7 +295,7 @@ export function DashboardSection({
             </div>
           </header>
           {dashboardBalanceEvolution.series.length === 0 ? (
-            <p className="card__subtitle">No hay cuentas de debito/cuenta para graficar.</p>
+            <p className="card__subtitle">{t('dashboard.noBankAccountsOrDebitCardsToChart')}</p>
           ) : (
             <div className="chart-box">
               <ResponsiveContainer width="100%" height="100%">
@@ -324,11 +324,11 @@ export function DashboardSection({
 
         <article className="mini-card">
           <header className="mini-card__header">
-            <h3 className="mini-card__title">Ahorro por mes</h3>
-            <p className="mini-card__subtitle">Últimos 6 meses · Ahorro neto = ingresos - gastos, incluidos los ajustes de conciliación. El porcentaje indica cuánto de tus ingresos conservaste.</p>
+            <h3 className="mini-card__title">{t('common.monthlySavings')}</h3>
+            <p className="mini-card__subtitle">{t('dashboard.past6MonthsNetSavingsEqualIncomeMinus')}</p>
           </header>
           {dashboardCashFlow.length === 0 ? (
-            <p className="card__subtitle">No hay datos suficientes para mostrar el ahorro mensual.</p>
+            <p className="card__subtitle">{t('dashboard.insufficientDataToShowMonthlySavings')}</p>
           ) : (
             <div className="chart-box">
               <ResponsiveContainer width="100%" height="100%">
@@ -344,23 +344,23 @@ export function DashboardSection({
                       return point ? (
                         <>
                           {label}<br />
-                          Ingresos: {formatCurrency(point.income)}<br />
-                          Gastos: {formatCurrency(point.expense)}
-                          {point.savingsRate === null ? <><br />Porcentaje: no aplica (sin ingresos)</> : null}
+                          {t('common.income2')}{' '}{formatCurrency(point.income)}<br />
+                          {t('common.expenses')}{' '}{formatCurrency(point.expense)}
+                          {point.savingsRate === null ? <><br />{t('common.rateNotApplicableNoIncome')}</> : null}
                         </>
                       ) : label
                     }}
                     formatter={(value, name) => typeof value === 'number'
-                      ? name === 'Porcentaje de ahorro' ? formatSavingsPercentage(value) : formatCurrency(value)
+                      ? name === t('common.savingsRate') ? formatSavingsPercentage(value) : formatCurrency(value)
                       : '-'}
                   />
                   <Legend />
-                  <Bar yAxisId="savings" dataKey="netSavings" name="Ahorro neto" fill="var(--color-chart-income)" fillOpacity={0.88}>
+                  <Bar yAxisId="savings" dataKey="netSavings" name={t('common.netSavings')} fill="var(--color-chart-income)" fillOpacity={0.88}>
                     {dashboardCashFlow.map((point) => (
                       <Cell key={point.month} fill={point.netSavings >= 0 ? 'var(--color-chart-income)' : 'var(--color-chart-expense)'} />
                     ))}
                   </Bar>
-                  <Line yAxisId="rate" type="linear" dataKey="savingsRate" stroke="var(--color-chart-net)" strokeWidth={2.8} dot name="Porcentaje de ahorro" />
+                  <Line yAxisId="rate" type="linear" dataKey="savingsRate" stroke="var(--color-chart-net)" strokeWidth={2.8} dot name={t('common.savingsRate')} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>

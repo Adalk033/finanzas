@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useMemo, useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import { EMPTY_INSTRUMENT_FORM, toEditableInstrument } from '../app/appHelpers'
@@ -19,7 +20,7 @@ export function useInstrumentsController() {
     const result = await apiClient.getInstruments()
 
     if (!result.success) {
-      setInstrumentError(result.error ?? 'No se pudo cargar instrumentos.')
+      setInstrumentError(result.error ?? t('feedback.instrumentsCouldNotBeLoaded'))
       setIsInstrumentsLoading(false)
       return
     }
@@ -65,18 +66,18 @@ export function useInstrumentsController() {
     setInstrumentMessage('')
 
     if (instrumentForm.bankId < 1) {
-      setInstrumentError('Selecciona un banco valido.')
+      setInstrumentError(t('feedback.selectAValidBank'))
       return
     }
 
     if (instrumentForm.type === 'credit_card') {
       if (typeof instrumentForm.creditLimit !== 'number' || !Number.isFinite(instrumentForm.creditLimit) || instrumentForm.creditLimit < 0) {
-        setInstrumentError('Ingresa un limite de credito valido.')
+        setInstrumentError(t('feedback.enterAValidCreditLimit'))
         return
       }
 
       if (instrumentForm.currentBalance !== null && (typeof instrumentForm.currentBalance !== 'number' || !Number.isFinite(instrumentForm.currentBalance) || instrumentForm.currentBalance < 0)) {
-        setInstrumentError('Ingresa un saldo actual valido para la tarjeta.')
+        setInstrumentError(t('feedback.enterAValidCurrentBalanceForTheCard'))
         return
       }
 
@@ -86,7 +87,7 @@ export function useInstrumentsController() {
         || instrumentForm.cutOffDay < 1
         || instrumentForm.cutOffDay > 31
       ) {
-        setInstrumentError('Ingresa un dia de corte valido (1-31).')
+        setInstrumentError(t('feedback.enterAValidClosingDay131'))
         return
       }
 
@@ -96,7 +97,7 @@ export function useInstrumentsController() {
         || instrumentForm.paymentDueDay < 1
         || instrumentForm.paymentDueDay > 31
       ) {
-        setInstrumentError('Ingresa un dia de pago valido (1-31).')
+        setInstrumentError(t('feedback.enterAValidPaymentDay131'))
         return
       }
     } else if (
@@ -104,7 +105,7 @@ export function useInstrumentsController() {
       || !Number.isFinite(instrumentForm.currentAmount)
       || instrumentForm.currentAmount < 0
     ) {
-      setInstrumentError('Ingresa un saldo actual valido.')
+      setInstrumentError(t('feedback.enterAValidCurrentBalance'))
       return
     }
 
@@ -116,19 +117,19 @@ export function useInstrumentsController() {
     if (editingInstrumentId === null) {
       const created = await apiClient.createInstrument(payload)
       if (!created.success) {
-        setInstrumentError(created.error ?? 'No se pudo crear el instrumento.')
+        setInstrumentError(created.error ?? t('feedback.theInstrumentCouldNotBeCreated'))
         return
       }
 
-      setInstrumentMessage('Instrumento creado correctamente.')
+      setInstrumentMessage(t('feedback.instrumentCreatedSuccessfully'))
     } else {
       const updated = await apiClient.updateInstrument(editingInstrumentId, payload)
       if (!updated.success) {
-        setInstrumentError(updated.error ?? 'No se pudo actualizar el instrumento.')
+        setInstrumentError(updated.error ?? t('feedback.theInstrumentCouldNotBeUpdated'))
         return
       }
 
-      setInstrumentMessage('Instrumento actualizado correctamente.')
+      setInstrumentMessage(t('feedback.instrumentUpdatedSuccessfully'))
     }
 
     resetInstrumentEditor(banks)
@@ -142,11 +143,11 @@ export function useInstrumentsController() {
     const deleted = await apiClient.deleteInstrument(id)
 
     if (!deleted.success) {
-      setInstrumentError(deleted.error ?? 'No se pudo eliminar el instrumento.')
+      setInstrumentError(deleted.error ?? t('feedback.theInstrumentCouldNotBeDeleted'))
       return
     }
 
-    setInstrumentMessage('Instrumento eliminado correctamente.')
+    setInstrumentMessage(t('feedback.instrumentDeletedSuccessfully'))
     if (editingInstrumentId === id) {
       resetInstrumentEditor(banks)
     }
@@ -161,13 +162,13 @@ export function useInstrumentsController() {
     setInstrumentMessage('')
     const result = await apiClient.reconcileInstrument(id, payload)
     if (!result.success) {
-      setInstrumentError(result.error ?? 'No se pudo conciliar el saldo.')
+      setInstrumentError(result.error ?? t('feedback.theBalanceCouldNotBeReconciled'))
       return false
     }
     if (editingInstrumentId === id && result.data) {
       setInstrumentForm(toEditableInstrument(result.data.instrument))
     }
-    setInstrumentMessage('Saldo conciliado mediante un ajuste auditable.')
+    setInstrumentMessage(t('feedback.balanceReconciledWithAnAdjustmentRecordedInThe'))
     await loadInstruments()
     return true
   }

@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import { EMPTY_REMINDER_FORM } from '../app/appHelpers'
@@ -22,13 +23,13 @@ export function useRemindersController() {
     ])
 
     if (!allResult.success) {
-      setReminderError(allResult.error ?? 'No se pudieron cargar los recordatorios.')
+      setReminderError(allResult.error ?? t('feedback.remindersCouldNotBeLoaded'))
       setIsRemindersLoading(false)
       return
     }
 
     if (!pendingResult.success) {
-      setReminderError(pendingResult.error ?? 'No se pudieron cargar los recordatorios pendientes.')
+      setReminderError(pendingResult.error ?? t('feedback.pendingRemindersCouldNotBeLoaded'))
       setIsRemindersLoading(false)
       return
     }
@@ -63,7 +64,7 @@ export function useRemindersController() {
     setReminderMessage('')
 
     if (reminderForm.title.trim().length < 2) {
-      setReminderError('El titulo debe tener al menos 2 caracteres.')
+      setReminderError(t('feedback.theTitleMustContainAtLeast2Characters'))
       return
     }
 
@@ -77,17 +78,17 @@ export function useRemindersController() {
     if (editingReminderId === null) {
       const created = await apiClient.createReminder(payload)
       if (!created.success) {
-        setReminderError(created.error ?? 'No se pudo crear el recordatorio.')
+        setReminderError(created.error ?? t('feedback.theReminderCouldNotBeCreated'))
         return
       }
-      setReminderMessage('Recordatorio creado correctamente.')
+      setReminderMessage(t('feedback.reminderCreatedSuccessfully'))
     } else {
       const updated = await apiClient.updateReminder(editingReminderId, payload)
       if (!updated.success) {
-        setReminderError(updated.error ?? 'No se pudo actualizar el recordatorio.')
+        setReminderError(updated.error ?? t('feedback.theReminderCouldNotBeUpdated'))
         return
       }
-      setReminderMessage('Recordatorio actualizado correctamente.')
+      setReminderMessage(t('feedback.reminderUpdatedSuccessfully'))
     }
 
     resetReminderEditor()
@@ -100,11 +101,11 @@ export function useRemindersController() {
 
     const deleted = await apiClient.deleteReminder(reminderId)
     if (!deleted.success) {
-      setReminderError(deleted.error ?? 'No se pudo eliminar el recordatorio.')
+      setReminderError(deleted.error ?? t('feedback.theReminderCouldNotBeDeleted'))
       return
     }
 
-    setReminderMessage('Recordatorio eliminado correctamente.')
+    setReminderMessage(t('feedback.reminderDeletedSuccessfully'))
     if (editingReminderId === reminderId) {
       resetReminderEditor()
     }
@@ -127,11 +128,11 @@ export function useRemindersController() {
     })
 
     if (!updated.success) {
-      setReminderError(updated.error ?? 'No se pudo marcar como leido.')
+      setReminderError(updated.error ?? t('feedback.theReminderCouldNotBeMarkedAsRead'))
       return
     }
 
-    setReminderMessage('Recordatorio marcado como leido.')
+    setReminderMessage(t('feedback.reminderMarkedAsRead'))
     await loadReminders()
   }
 
@@ -151,11 +152,11 @@ export function useRemindersController() {
     })
 
     if (!updated.success) {
-      setReminderError(updated.error ?? 'No se pudo descartar el recordatorio.')
+      setReminderError(updated.error ?? t('feedback.theReminderCouldNotBeDismissed'))
       return
     }
 
-    setReminderMessage('Recordatorio descartado correctamente.')
+    setReminderMessage(t('feedback.reminderDismissedSuccessfully'))
     await loadReminders()
   }
 
@@ -165,13 +166,13 @@ export function useRemindersController() {
 
     const result = await apiClient.dismissAllReminders()
     if (!result.success) {
-      setReminderError(result.error ?? 'No se pudieron descartar los recordatorios.')
+      setReminderError(result.error ?? t('feedback.remindersCouldNotBeDismissed'))
       return
     }
 
     setReminderMessage(result.data?.dismissedCount === 1
-      ? '1 recordatorio descartado correctamente.'
-      : `${result.data?.dismissedCount ?? 0} recordatorios descartados correctamente.`)
+      ? t('feedback.1ReminderDismissedSuccessfully')
+      : t('feedback.remindersDismissedSuccessfully', { p0: result.data?.dismissedCount ?? 0 }))
     await loadReminders()
   }
 
@@ -184,7 +185,7 @@ export function useRemindersController() {
 
     const result = await apiClient.deletePendingReminders()
     if (!result.success) {
-      setReminderError(result.error ?? 'No se pudieron eliminar los recordatorios pendientes.')
+      setReminderError(result.error ?? t('feedback.pendingRemindersCouldNotBeDeleted'))
       return
     }
 
@@ -192,14 +193,14 @@ export function useRemindersController() {
     const deletedCount = result.data?.deletedCount ?? 0
     const dismissedCount = result.data?.dismissedCount ?? 0
     const deletedMessage = deletedCount === 1
-      ? '1 recordatorio eliminado'
-      : `${deletedCount} recordatorios eliminados`
+      ? t('feedback.1ReminderDeleted')
+      : t('feedback.remindersDeleted', { deletedCount })
     const dismissedMessage = dismissedCount === 1
-      ? '1 automático descartado'
-      : `${dismissedCount} automáticos descartados`
+      ? t('feedback.1AutomaticReminderDismissed')
+      : t('feedback.automaticRemindersDismissed', { dismissedCount })
     setReminderMessage(dismissedCount > 0
-      ? `${deletedMessage} y ${dismissedMessage}.`
-      : `${deletedMessage} correctamente.`)
+      ? t('feedback.and', { deletedMessage, dismissedMessage })
+      : t('feedback.message', { deletedMessage }))
     await loadReminders()
   }
 
@@ -212,14 +213,14 @@ export function useRemindersController() {
 
     const result = await apiClient.deleteDismissedReminders()
     if (!result.success) {
-      setReminderError(result.error ?? 'No se pudieron eliminar los recordatorios descartados.')
+      setReminderError(result.error ?? t('feedback.dismissedRemindersCouldNotBeDeleted'))
       return
     }
 
     if (wasEditingDismissedReminder) resetReminderEditor()
     setReminderMessage(result.data?.deletedCount === 1
-      ? '1 recordatorio descartado eliminado correctamente.'
-      : `${result.data?.deletedCount ?? 0} recordatorios descartados eliminados correctamente.`)
+      ? t('feedback.1DismissedReminderDeletedSuccessfully')
+      : t('feedback.dismissedRemindersDeletedSuccessfully', { p0: result.data?.deletedCount ?? 0 }))
     await loadReminders()
   }
 

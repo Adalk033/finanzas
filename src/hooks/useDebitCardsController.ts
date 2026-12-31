@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useEffect, useMemo, useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import { EMPTY_TRANSACTION_FORM } from '../app/appHelpers'
@@ -59,7 +60,7 @@ export function useDebitCardsController({
     setDebitCardError('')
     const result = await apiClient.getTransactions({ instrumentIds: [cardId] })
     if (!result.success) {
-      setDebitCardError(result.error ?? 'No se pudieron cargar los movimientos de la tarjeta.')
+      setDebitCardError(result.error ?? t('feedback.cardTransactionsCouldNotBeLoaded'))
     } else {
       setDebitCardMovements(result.data ?? [])
     }
@@ -76,7 +77,7 @@ export function useDebitCardsController({
       if (result.success) {
         setDebitCardMovements(result.data ?? [])
       } else {
-        setDebitCardError(result.error ?? 'No se pudieron cargar los movimientos de la tarjeta.')
+        setDebitCardError(result.error ?? t('feedback.cardTransactionsCouldNotBeLoaded'))
       }
       setIsDebitCardMovementsLoading(false)
     })
@@ -112,7 +113,7 @@ export function useDebitCardsController({
   ): Promise<boolean> => {
     event.preventDefault()
     if (selectedDebitCard === null) {
-      setDebitCardError('Selecciona una tarjeta de débito.')
+      setDebitCardError(t('feedback.selectADebitCard'))
       return false
     }
 
@@ -132,23 +133,23 @@ export function useDebitCardsController({
       affectsBalance: true,
     }
     if (payload.amount <= 0) {
-      setDebitCardError('Ingresa un monto mayor a cero.')
+      setDebitCardError(t('feedback.enterAnAmountGreaterThanZero'))
       return false
     }
     if (!payload.transactionDate) {
-      setDebitCardError('Selecciona una fecha válida.')
+      setDebitCardError(t('feedback.selectAValidDate'))
       return false
     }
 
     const result = await apiClient.createTransaction(payload)
     if (!result.success) {
-      setDebitCardError(result.error ?? 'No se pudo registrar el movimiento.')
+      setDebitCardError(result.error ?? t('feedback.theTransactionCouldNotBeRecorded'))
       return false
     }
 
     setDebitCardMessage(payload.type === 'income'
-      ? 'Ingreso registrado correctamente.'
-      : 'Gasto registrado correctamente.')
+      ? t('feedback.incomeRecordedSuccessfully')
+      : t('feedback.expenseRecordedSuccessfully'))
     resetDebitCardMovementForm()
     await Promise.all([loadInstruments(), loadDebitCardMovements(selectedDebitCard.id)])
     return true
@@ -156,7 +157,7 @@ export function useDebitCardsController({
 
   const reconcileDebitCard = async (payload: ReconciliationInput): Promise<boolean> => {
     if (resolvedSelectedDebitCardId < 1) {
-      setDebitCardError('Selecciona una tarjeta de débito.')
+      setDebitCardError(t('feedback.selectADebitCard'))
       return false
     }
 
@@ -164,11 +165,11 @@ export function useDebitCardsController({
     setDebitCardMessage('')
     const result = await apiClient.reconcileInstrument(resolvedSelectedDebitCardId, payload)
     if (!result.success) {
-      setDebitCardError(result.error ?? 'No se pudo conciliar el saldo de la tarjeta.')
+      setDebitCardError(result.error ?? t('feedback.theCardBalanceCouldNotBeReconciled'))
       return false
     }
 
-    setDebitCardMessage('Saldo conciliado mediante un ajuste auditable.')
+    setDebitCardMessage(t('feedback.balanceReconciledWithAnAdjustmentRecordedInThe'))
     await Promise.all([loadInstruments(), loadDebitCardMovements(resolvedSelectedDebitCardId)])
     return true
   }

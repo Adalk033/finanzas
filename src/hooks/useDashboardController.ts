@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useRef, useState } from 'react'
 import { apiClient } from '../api/client'
 import { DEFAULT_DASHBOARD_FILTERS, EMPTY_DASHBOARD_SUMMARY, EMPTY_DASHBOARD_UPCOMING_COMMITMENTS } from '../app/appHelpers'
@@ -38,7 +39,7 @@ export function useDashboardController() {
       const preferencesResult = await apiClient.getDashboardPreferences()
       if (id !== requestId.current) return
       if (!preferencesResult.success) {
-        setDashboardError(preferencesResult.error ?? 'No se pudieron cargar las preferencias del resumen.')
+        setDashboardError(preferencesResult.error ?? t('feedback.overviewPreferencesCouldNotBeLoaded'))
         setIsDashboardLoading(false)
         return
       }
@@ -61,31 +62,31 @@ export function useDashboardController() {
     if (id !== requestId.current) return
 
     if (!summaryResult.success) {
-      setDashboardError(summaryResult.error ?? 'No se pudo cargar el resumen financiero.')
+      setDashboardError(summaryResult.error ?? t('feedback.theFinancialOverviewCouldNotBeLoaded'))
       setIsDashboardLoading(false)
       return
     }
 
     if (!expensesResult.success) {
-      setDashboardError(expensesResult.error ?? 'No se pudo cargar la grafica de gastos por categoria.')
+      setDashboardError(expensesResult.error ?? t('feedback.theSpendingByCategoryChartCouldNotBe'))
       setIsDashboardLoading(false)
       return
     }
 
     if (!cashFlowResult.success) {
-      setDashboardError(cashFlowResult.error ?? 'No se pudo cargar la grafica de flujo de efectivo.')
+      setDashboardError(cashFlowResult.error ?? t('feedback.theCashFlowChartCouldNotBeLoaded'))
       setIsDashboardLoading(false)
       return
     }
 
     if (!balanceEvolutionResult.success) {
-      setDashboardError(balanceEvolutionResult.error ?? 'No se pudo cargar la grafica de evolucion de saldos.')
+      setDashboardError(balanceEvolutionResult.error ?? t('feedback.theBalanceHistoryChartCouldNotBeLoaded'))
       setIsDashboardLoading(false)
       return
     }
 
     if (!upcomingCommitmentsResult.success) {
-      setDashboardError(upcomingCommitmentsResult.error ?? 'No se pudieron cargar los compromisos proximos.')
+      setDashboardError(upcomingCommitmentsResult.error ?? t('feedback.upcomingCommitmentsCouldNotBeLoaded'))
       setIsDashboardLoading(false)
       return
     }
@@ -115,7 +116,7 @@ export function useDashboardController() {
       setDashboardError('')
       const preferencesResult = await apiClient.updateDashboardPreferences({ expensePeriod: period })
       if (!preferencesResult.success) {
-        setDashboardError(preferencesResult.error ?? 'No se pudo guardar el periodo de gastos.')
+        setDashboardError(preferencesResult.error ?? t('feedback.theExpensePeriodCouldNotBeSaved'))
         setIsDashboardLoading(false)
         return
       }
@@ -126,7 +127,7 @@ export function useDashboardController() {
       setDashboardError('')
       const preferencesResult = await apiClient.updateDashboardPreferences({ balanceEvolutionPeriod: period })
       if (!preferencesResult.success) {
-        setDashboardError(preferencesResult.error ?? 'No se pudo guardar el periodo de evolucion de saldo.')
+        setDashboardError(preferencesResult.error ?? t('feedback.theBalanceHistoryPeriodCouldNotBeSaved'))
         setIsDashboardLoading(false)
         return
       }

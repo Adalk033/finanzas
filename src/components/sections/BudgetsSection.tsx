@@ -1,3 +1,4 @@
+import { getLocale, t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { FilterChips, type FilterChip } from '../FilterChips'
 import { FilterOptions } from '../FilterOptions'
@@ -15,7 +16,7 @@ import type {
 } from '../../types/domain'
 import { NumberInput } from '../NumberInput'
 
-const monthFormatter = new Intl.DateTimeFormat('es-MX', { month: 'long', timeZone: 'UTC' })
+const monthFormatter = new Intl.DateTimeFormat(getLocale(), { month: 'long', timeZone: 'UTC' })
 const monthOptions = Array.from({ length: 12 }, (_, index) => ({
   value: index + 1,
   label: monthFormatter.format(new Date(Date.UTC(2000, index, 1))),
@@ -93,28 +94,28 @@ export function BudgetsSection({
   if (!isDefaultMonth) {
     activeChips.push(...months.map((month) => ({
       key: `month-${month}`,
-      label: `Mes: ${monthOptions[month - 1].label}`,
+      label: t('filters.month', { value: monthOptions[month - 1].label }),
       onRemove: () => { void onApplyFilters({ ...budgetFilters, months: months.filter((value) => value !== month) }) },
     })))
   }
   if (!months.length) {
     activeChips.push({
       key: 'all-months',
-      label: 'Todos los meses',
+      label: t('common.allMonths'),
       onRemove: () => { void onApplyFilters({ ...budgetFilters, months: DEFAULT_BUDGET_FILTERS.months }) },
     })
   }
   if (!isDefaultYear) {
     activeChips.push(...years.map((year) => ({
       key: `year-${year}`,
-      label: `Año: ${year}`,
+      label: t('budgets.year', { year }),
       onRemove: () => { void onApplyFilters({ ...budgetFilters, years: years.filter((value) => value !== year) }) },
     })))
   }
   if (!years.length) {
     activeChips.push({
       key: 'all-years',
-      label: 'Todos los años',
+      label: t('common.allYears'),
       onRemove: () => { void onApplyFilters({ ...budgetFilters, years: DEFAULT_BUDGET_FILTERS.years }) },
     })
   }
@@ -122,8 +123,8 @@ export function BudgetsSection({
   return (
     <section className="card">
       <header className="card__header">
-        <h2 className="card__title">Presupuestos mensuales</h2>
-        <p className="card__subtitle">Define topes por categoria y monitorea el avance contra tus gastos reales.</p>
+        <h2 className="card__title">{t('common.monthlyBudgets')}</h2>
+        <p className="card__subtitle">{t('budgets.setLimitsByCategoryAndTrackSpendingAgainst')}</p>
       </header>
 
       {budgetMessage ? <p className="message message--success">{budgetMessage}</p> : null}
@@ -139,15 +140,15 @@ export function BudgetsSection({
           setIsFormOpen((value) => !value)
         }}
           icon={isFormVisible ? 'close' : 'plus'}
-          label={isFormVisible ? 'Ocultar formulario' : 'Nuevo presupuesto'}
+          label={isFormVisible ? t('common.hideForm') : t('common.newBudget')}
         />
       </div>
 
       <div className="section-stack">
         {isFormVisible ? (
-            <FormModal title={editingBudgetId === null ? "Nuevo presupuesto" : "Editar presupuesto"} onClose={() => { onReset(); setIsFormOpen(false) }} error={budgetError} message={budgetMessage}>
+            <FormModal title={editingBudgetId === null ? t('common.newBudget') : t('common.editBudget')} onClose={() => { onReset(); setIsFormOpen(false) }} error={budgetError} message={budgetMessage}>
               <form className="form-grid" onSubmit={onSubmit}>
-            <label className="form-grid__field" htmlFor="budgetCategory">Categoria</label>
+            <label className="form-grid__field" htmlFor="budgetCategory">{t('common.category')}</label>
             <select
               id="budgetCategory"
               className="form-grid__input"
@@ -160,13 +161,13 @@ export function BudgetsSection({
                 })
               }}
             >
-              <option value={0}>Global (todas las categorias)</option>
+              <option value={0}>{t('common.overallAllCategories')}</option>
               {expenseCategoryOptions.map((category) => (
                 <option key={category.id} value={category.id}>{category.name}</option>
               ))}
             </select>
 
-            <label className="form-grid__field" htmlFor="budgetAmount">Monto mensual</label>
+            <label className="form-grid__field" htmlFor="budgetAmount">{t('common.monthlyAmount')}</label>
             <NumberInput
               id="budgetAmount"
               className="form-grid__input"
@@ -179,7 +180,7 @@ export function BudgetsSection({
               }}
             />
 
-            <label className="form-grid__field" htmlFor="budgetMonth">Mes</label>
+            <label className="form-grid__field" htmlFor="budgetMonth">{t('field.month')}</label>
             <NumberInput
               id="budgetMonth"
               className="form-grid__input"
@@ -192,7 +193,7 @@ export function BudgetsSection({
               }}
             />
 
-            <label className="form-grid__field" htmlFor="budgetYear">Anio</label>
+            <label className="form-grid__field" htmlFor="budgetYear">{t('common.year')}</label>
             <NumberInput
               id="budgetYear"
               className="form-grid__input"
@@ -205,7 +206,7 @@ export function BudgetsSection({
               }}
             />
 
-            <label className="form-grid__field" htmlFor="budgetNotes">Notas</label>
+            <label className="form-grid__field" htmlFor="budgetNotes">{t('field.notes')}</label>
             <textarea
               id="budgetNotes"
               className="form-grid__input"
@@ -219,9 +220,9 @@ export function BudgetsSection({
                 <div className="form-grid__actions">
                   <ActionButton className="button button--primary" type="submit" disabled={!hasConfig || isBudgetsLoading}
                     icon={editingBudgetId === null ? 'save' : 'refresh'}
-                    label={editingBudgetId === null ? 'Guardar presupuesto' : 'Actualizar presupuesto'}
+                    label={editingBudgetId === null ? t('common.saveBudget') : t('common.updateBudget')}
                   />
-                  <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset} icon="reset" label="Limpiar" />
+                  <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset} icon="reset" label={t('common.clear')} />
                 </div>
               </form>
             </FormModal>
@@ -229,19 +230,19 @@ export function BudgetsSection({
 
         <article className="mini-card">
           <header className="mini-card__header">
-            <h3 className="mini-card__title">Listado y progreso</h3>
+            <h3 className="mini-card__title">{t('common.budgetsAndProgress')}</h3>
           </header>
 
           <div className="section-toolbar">
             <div className="filter-actions">
-              <ActionButton aria-haspopup="dialog" onClick={() => setFilterDraft({ ...budgetFilters })} icon="filter" label="Filtros" />
-              <ActionButton onClick={() => { void onApplyFilters(DEFAULT_BUDGET_FILTERS) }} icon="reset" label="Limpiar filtros"
+              <ActionButton aria-haspopup="dialog" onClick={() => setFilterDraft({ ...budgetFilters })} icon="filter" label={t('common.filters')} />
+              <ActionButton onClick={() => { void onApplyFilters(DEFAULT_BUDGET_FILTERS) }} icon="reset" label={t('common.clearFilters')}
                 disabled={!hasConfig || (activeChips.length === 0 && !isBudgetsLoading)} />
             </div>
           </div>
           <FilterChips chips={activeChips} disabled={!hasConfig || isBudgetsLoading} />
           {filterDraft ? (
-            <FormModal title="Filtros de presupuestos" onClose={() => setFilterDraft(null)} error={budgetError}>
+            <FormModal title={t('common.budgetFilters')} onClose={() => setFilterDraft(null)} error={budgetError}>
               <form className="form-grid" onSubmit={(event) => {
                 event.preventDefault()
                 void onApplyFilters(filterDraft).then((applied) => {
@@ -249,13 +250,13 @@ export function BudgetsSection({
                 })
               }}>
                 <FilterOptions
-                  label="Meses"
+                  label={t('common.months')}
                   options={monthOptions}
                   selected={filterDraft.months}
                   onChange={(months) => setFilterDraft({ ...filterDraft, months })}
                 />
                 <FilterOptions
-                  label="Años"
+                  label={t('common.years')}
                   options={yearOptions}
                   selected={filterDraft.years}
                   onChange={(years) => setFilterDraft({ ...filterDraft, years })}
@@ -267,7 +268,7 @@ export function BudgetsSection({
                     type="submit"
                     disabled={!hasConfig || isBudgetsLoading}
                     icon="filter"
-                    label={isBudgetsLoading ? 'Cargando...' : 'Aplicar filtros'}
+                    label={isBudgetsLoading ? t('common.loading') : t('common.applyFilters')}
                   />
                 </div>
               </form>
@@ -278,32 +279,32 @@ export function BudgetsSection({
             <table className="table">
               <thead>
                 <tr>
-                  <th>Categoria</th>
-                  <th>Periodo</th>
-                  <th>Presupuesto</th>
-                  <th>Gastado</th>
-                  <th>Avance</th>
-                  <th>Estado</th>
-                  <th>Acciones</th>
+                  <th>{t('common.category')}</th>
+                  <th>{t('common.period')}</th>
+                  <th>{t('common.budget')}</th>
+                  <th>{t('common.spent')}</th>
+                  <th>{t('common.progress')}</th>
+                  <th>{t('common.status')}</th>
+                  <th>{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody>
                 {isBudgetsLoading ? (
                   <tr>
-                    <td colSpan={7}>Cargando presupuestos...</td>
+                    <td colSpan={7}>{t('common.loadingBudgets')}</td>
                   </tr>
                 ) : null}
 
                 {!isBudgetsLoading && budgets.length === 0 ? (
                   <tr>
-                    <td colSpan={7}>No hay presupuestos para este periodo.</td>
+                    <td colSpan={7}>{t('common.noBudgetsForThisPeriod')}</td>
                   </tr>
                 ) : null}
 
                 {!isBudgetsLoading
                   ? budgets.map((budget) => (
                     <tr key={budget.id}>
-                      <td>{budget.categoryName ?? 'Global'}</td>
+                      <td>{budget.categoryName ?? t('common.overall')}</td>
                       <td>{String(budget.month).padStart(2, '0')}/{budget.year}</td>
                       <td>{formatCurrency(budget.amount)}</td>
                       <td>{formatCurrency(budget.spentAmount)}</td>
@@ -330,7 +331,7 @@ export function BudgetsSection({
                               onEditBudget(budget)
                             }}
                             icon="edit"
-                            label="Editar"
+                            label={t('common.edit')}
                           />
                           <ActionButton iconOnly
                             className="button button--danger"
@@ -339,7 +340,7 @@ export function BudgetsSection({
                               onDeleteBudget(budget.id)
                             }}
                             icon="trash"
-                            label="Eliminar"
+                            label={t('common.delete')}
                           />
                         </div>
                       </td>
@@ -354,37 +355,37 @@ export function BudgetsSection({
 
       <article className="mini-card">
         <header className="mini-card__header">
-          <h3 className="mini-card__title">Metas de ahorro</h3>
-          <p className="mini-card__subtitle">Da seguimiento a tu fondo de emergencia y objetivos personales.</p>
+          <h3 className="mini-card__title">{t('common.savingsGoals')}</h3>
+          <p className="mini-card__subtitle">{t('budgets.trackYourEmergencyFundAndPersonalGoals')}</p>
         </header>
         <div className="section-toolbar">
           <ActionButton className="button button--primary" type="button" onClick={() => { onSavingsGoalReset(); setIsSavingsGoalFormOpen(true) }}
             icon="plus"
-            label="Nueva meta de ahorro"
+            label={t('common.newSavingsGoal')}
           />
         </div>
         {isSavingsGoalFormOpen || editingSavingsGoalId !== null ? (
-          <FormModal title={editingSavingsGoalId === null ? "Nueva meta de ahorro" : "Editar meta de ahorro"} onClose={() => { onSavingsGoalReset(); setIsSavingsGoalFormOpen(false) }} error={savingsGoalError} message={savingsGoalMessage}>
+          <FormModal title={editingSavingsGoalId === null ? t('common.newSavingsGoal') : t('common.editSavingsGoal')} onClose={() => { onSavingsGoalReset(); setIsSavingsGoalFormOpen(false) }} error={savingsGoalError} message={savingsGoalMessage}>
           <form className="form-grid" onSubmit={onSavingsGoalSubmit}>
-          <label className="form-grid__field" htmlFor="goalName">Meta</label>
+          <label className="form-grid__field" htmlFor="goalName">{t('common.goal')}</label>
           <input id="goalName" className="form-grid__input" value={savingsGoalForm.name} onChange={(event) => onSavingsGoalFormChange({ ...savingsGoalForm, name: event.target.value })} required />
-          <label className="form-grid__field" htmlFor="goalTarget">Monto objetivo</label>
+          <label className="form-grid__field" htmlFor="goalTarget">{t('field.targetAmount')}</label>
           <NumberInput id="goalTarget" className="form-grid__input" min={0.01} step="0.01" value={savingsGoalForm.targetAmount} emptyValue={0} onValueChange={(targetAmount) => onSavingsGoalFormChange({ ...savingsGoalForm, targetAmount })} required />
-          <label className="form-grid__field" htmlFor="goalCurrent">Ahorrado</label>
+          <label className="form-grid__field" htmlFor="goalCurrent">{t('common.saved')}</label>
           <NumberInput id="goalCurrent" className="form-grid__input" min={0} step="0.01" value={savingsGoalForm.currentAmount} emptyValue={0} onValueChange={(currentAmount) => onSavingsGoalFormChange({ ...savingsGoalForm, currentAmount })} />
-          <label className="form-grid__field" htmlFor="goalDate">Fecha objetivo</label>
+          <label className="form-grid__field" htmlFor="goalDate">{t('field.targetDate')}</label>
           <input id="goalDate" className="form-grid__input" type="date" value={savingsGoalForm.targetDate} onChange={(event) => onSavingsGoalFormChange({ ...savingsGoalForm, targetDate: event.target.value })} />
-          <label className="form-grid__field" htmlFor="goalInstrument">Cuenta vinculada</label>
+          <label className="form-grid__field" htmlFor="goalInstrument">{t('field.linkedAccount')}</label>
           <select id="goalInstrument" className="form-grid__input" value={savingsGoalForm.instrumentId ?? ''} onChange={(event) => onSavingsGoalFormChange({ ...savingsGoalForm, instrumentId: event.target.value ? Number(event.target.value) : null })}>
-            <option value="">Sin cuenta vinculada</option>
+            <option value="">{t('common.noLinkedAccount')}</option>
             {goalInstruments.map((instrument) => <option key={instrument.id} value={instrument.id}>{instrument.name}</option>)}
           </select>
           <div className="form-grid__actions">
             <ActionButton className="button button--primary" type="submit" disabled={!hasConfig}
               icon="save"
-              label={editingSavingsGoalId === null ? 'Crear meta' : 'Guardar meta'}
+              label={editingSavingsGoalId === null ? t('common.createGoal') : t('common.saveGoal')}
             />
-            <ActionButton iconOnly className="button button--secondary" type="button" onClick={onSavingsGoalReset} icon="reset" label="Limpiar" />
+            <ActionButton iconOnly className="button button--secondary" type="button" onClick={onSavingsGoalReset} icon="reset" label={t('common.clear')} />
           </div>
         </form>
           </FormModal>
@@ -393,11 +394,11 @@ export function BudgetsSection({
         {savingsGoalMessage ? <p className="message message--success">{savingsGoalMessage}</p> : null}
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Meta</th><th>Objetivo</th><th>Ahorrado</th><th>Avance</th><th>Fecha</th><th>Acciones</th></tr></thead>
+            <thead><tr><th>{t('common.goal')}</th><th>{t('common.target')}</th><th>{t('common.saved')}</th><th>{t('common.progress')}</th><th>{t('common.date')}</th><th>{t('common.actions')}</th></tr></thead>
             <tbody>
-              {savingsGoals.length === 0 ? <tr><td colSpan={6}>No hay metas registradas.</td></tr> : savingsGoals.map((goal) => (
+              {savingsGoals.length === 0 ? <tr><td colSpan={6}>{t('common.noSavingsGoalsRecorded')}</td></tr> : savingsGoals.map((goal) => (
                 <tr key={goal.id}>
-                  <td>{goal.name}{goal.isActive ? '' : ' · Archivada'}</td>
+                  <td>{goal.name}{goal.isActive ? '' : t('common.archived')}</td>
                   <td>{formatCurrency(goal.targetAmount)}</td>
                   <td>{formatCurrency(goal.currentAmount)}</td>
                   <td>{goal.progressPercent}%</td>
@@ -405,11 +406,11 @@ export function BudgetsSection({
                   <td><div className="table__actions">
                     <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => onSavingsGoalEdit(goal)}
                       icon="edit"
-                      label="Editar"
+                      label={t('common.edit')}
                     />
                     <ActionButton iconOnly className="button button--danger" type="button" onClick={() => onSavingsGoalDelete(goal.id)}
                       icon="archive"
-                      label="Archivar"
+                      label={t('common.archive')}
                     />
                   </div></td>
                 </tr>

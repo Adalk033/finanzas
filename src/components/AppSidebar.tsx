@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useState } from 'react'
 import type { DatabaseStatus } from '../hooks/useLocalDatabase'
 import type { AppSection } from '../app/appHelpers'
@@ -14,10 +15,10 @@ type AppSidebarProps = {
 }
 
 const DATABASE_STATUS_LABELS: Record<DatabaseStatus, string> = {
-  ready: 'Datos locales listos',
-  error: 'Error de almacenamiento',
-  checking: 'Verificando datos',
-  unavailable: 'Escritorio requerido',
+  ready: t('common.localDataReady'),
+  error: t('common.storageError'),
+  checking: t('common.checkingData'),
+  unavailable: t('common.desktopAppRequired'),
 }
 
 export function AppSidebar({ activeSection, pendingRemindersCount, databaseStatus, onSectionChange }: AppSidebarProps) {
@@ -31,14 +32,14 @@ export function AppSidebar({ activeSection, pendingRemindersCount, databaseStatu
   return (
     <aside className="app-shell__sidebar">
       <div className="app-shell__brand-wrap">
-        <h1 className="app-shell__brand">Mis Finanzas</h1>
-        <div className="app-sidebar__search" role="search" aria-label="Buscar en el menú">
-          <label className="app-sidebar__search-label" htmlFor="menuSearch">Buscar menú</label>
+        <h1 className="app-shell__brand">{t('common.myFinances')}</h1>
+        <div className="app-sidebar__search" role="search" aria-label={t('common.searchNavigation')}>
+          <label className="app-sidebar__search-label" htmlFor="menuSearch">{t('common.searchMenu')}</label>
           <input
             id="menuSearch"
             className="app-sidebar__search-input"
             type="search"
-            placeholder="Ej. renta, MSI, respaldo…"
+            placeholder={t('common.eGRentInstallmentsBackup')}
             value={searchQuery}
             maxLength={200}
             autoComplete="off"
@@ -51,7 +52,7 @@ export function AppSidebar({ activeSection, pendingRemindersCount, databaseStatu
           />
           {isSearching ? (
             <button className="app-sidebar__text-action" type="button" onClick={() => setSearchQuery('')}>
-              Limpiar búsqueda
+              {t('common.clearSearch')}
             </button>
           ) : null}
         </div>
@@ -68,16 +69,16 @@ export function AppSidebar({ activeSection, pendingRemindersCount, databaseStatu
         <div className="app-sidebar__error" role="alert">
           <p>{error}</p>
           {!preferences ? (
-            <button className="app-sidebar__text-action" type="button" onClick={retryLoad}>Reintentar</button>
+            <button className="app-sidebar__text-action" type="button" onClick={retryLoad}>{t('common.retry')}</button>
           ) : null}
         </div>
       ) : null}
 
       <p className="app-sidebar__search-status" role="status" aria-live="polite" aria-atomic="true">
-        {isSearching ? `${resultCount} ${resultCount === 1 ? 'menú encontrado' : 'menús encontrados'}. Las secciones se muestran expandidas durante la búsqueda.` : ''}
+        {isSearching ? t('appSidebar.searchResults', { count: resultCount, result: t(resultCount === 1 ? 'common.resultFound' : 'common.resultsFound') }) : ''}
       </p>
 
-      <nav id="sidebarNavigation" className="app-sidebar__navigation" aria-label="Navegación principal">
+      <nav id="sidebarNavigation" className="app-sidebar__navigation" aria-label={t('common.mainNavigation')}>
         {groups.map((group) => {
           const isExpanded = isSearching || !preferences?.collapsedGroups[group.id]
           return (
@@ -118,7 +119,7 @@ export function AppSidebar({ activeSection, pendingRemindersCount, databaseStatu
           )
         })}
         {isSearching && resultCount === 0 ? (
-          <p className="app-sidebar__empty">No se encontraron menús. Prueba con otra palabra, como «pagos», «tarjetas» o «respaldo».</p>
+          <p className="app-sidebar__empty">{t('appSidebar.noResultsTryAnotherTermSuchAsPayments')}</p>
         ) : null}
       </nav>
     </aside>

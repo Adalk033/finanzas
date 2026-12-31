@@ -1,3 +1,4 @@
+import { getLocale, t } from '../i18n/catalog'
 import { useState } from 'react'
 import './FilterOptions.css'
 
@@ -9,7 +10,7 @@ type FilterOptionsProps<Value extends string | number> = {
 }
 
 function normalizeSearch(text: string): string {
-  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es-MX')
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase(getLocale())
 }
 
 export function FilterOptions<Value extends string | number>({
@@ -26,10 +27,10 @@ export function FilterOptions<Value extends string | number>({
     <fieldset className="filter-options">
       <legend className="form-grid__field">{label}</legend>
       <div className="filter-options__toolbar">
-        <span>{selected.length ? `Seleccionadas: ${selected.length}` : 'Todas las opciones'}</span>
+        <span>{selected.length ? t('filters.selectedCount', { count: selected.length }) : t('common.allOptions')}</span>
         {selected.length > 0 ? (
-          <button className="filter-options__clear" type="button" aria-label={`Quitar selección de ${label}`} onClick={() => onChange([])}>
-            Quitar selección
+          <button className="filter-options__clear" type="button" aria-label={t('filterOptions.deselect', { label })} onClick={() => onChange([])}>
+            {t('common.clearSelection')}
           </button>
         ) : null}
       </div>
@@ -37,8 +38,8 @@ export function FilterOptions<Value extends string | number>({
         <input
           className="form-grid__input"
           type="search"
-          aria-label={`Buscar en ${label}`}
-          placeholder="Buscar opciones"
+          aria-label={t('filterOptions.search', { label })}
+          placeholder={t('common.searchOptions')}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
@@ -62,7 +63,7 @@ export function FilterOptions<Value extends string | number>({
         </div>
       ) : (
         <p className="filter-options__empty" role="status">
-          {term ? 'No hay coincidencias.' : 'No hay opciones disponibles.'}
+          {term ? t('common.noMatches') : t('common.noOptionsAvailable')}
         </p>
       )}
     </fieldset>

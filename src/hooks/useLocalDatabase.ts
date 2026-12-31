@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useCallback, useEffect, useState } from 'react'
 import { getLocalDatabaseBridge } from '../app/localDatabaseBridge'
 import type { DatabaseInfo } from '../types/config'
@@ -11,7 +12,7 @@ export function useLocalDatabase() {
     initialBridge ? 'checking' : 'unavailable',
   )
   const [error, setError] = useState(
-    initialBridge ? '' : 'La base de datos local solo esta disponible en la aplicacion de escritorio.',
+    initialBridge ? '' : t('feedback.theLocalDatabaseIsAvailableInTheDesktop'),
   )
 
   const refreshInfo = useCallback(async (): Promise<void> => {
@@ -19,7 +20,7 @@ export function useLocalDatabase() {
     if (!bridge) {
       setInfo(null)
       setStatus('unavailable')
-      setError('La base de datos local solo esta disponible en la aplicacion de escritorio.')
+      setError(t('feedback.theLocalDatabaseIsAvailableInTheDesktop'))
       return
     }
     setStatus('checking')
@@ -31,7 +32,7 @@ export function useLocalDatabase() {
     } catch {
       setInfo(null)
       setStatus('error')
-      setError('No se pudo abrir la base de datos local.')
+      setError(t('feedback.theLocalDatabaseCouldNotBeOpened'))
     }
   }, [])
 
@@ -51,7 +52,7 @@ export function useLocalDatabase() {
       () => {
         if (active) {
           setStatus('error')
-          setError('No se pudo abrir la base de datos local.')
+          setError(t('feedback.theLocalDatabaseCouldNotBeOpened'))
         }
       },
     )

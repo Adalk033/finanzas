@@ -23,9 +23,15 @@ type SectionLoaders = {
 }
 
 export function useSectionDataLoader(hasConfig: boolean, loaders: SectionLoaders) {
-  const [activeSection, setActiveSection] = useState<AppSection>('dashboard')
+  const [activeSection, setActiveSection] = useState<AppSection>(() =>
+    window.sessionStorage.getItem('openLanguageSettings') === 'true' ? 'settings' : 'dashboard',
+  )
   const [isSectionLoading, setIsSectionLoading] = useState(false)
   const initialLoadStarted = useRef(false)
+
+  useEffect(() => {
+    window.sessionStorage.removeItem('openLanguageSettings')
+  }, [])
   const loadInitialData = useEffectEvent(async (): Promise<void> => {
     setIsSectionLoading(true)
     await Promise.all([

@@ -1,3 +1,4 @@
+import { getLanguage, isLanguage, LANGUAGES, t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { useState } from 'react'
 import { getLocalDatabaseBridge } from '../../app/localDatabaseBridge'
@@ -20,25 +21,44 @@ export function SettingsSection({
   const [actionError, setActionError] = useState('')
   const [isActionRunning, setIsActionRunning] = useState(false)
 
+  const [languageError, setLanguageError] = useState('')
+  const [isChangingLanguage, setIsChangingLanguage] = useState(false)
+
+  const changeLanguage = async (value: string): Promise<void> => {
+    if (!isLanguage(value) || value === getLanguage()) return
+    setIsChangingLanguage(true)
+    setLanguageError('')
+    try {
+      window.sessionStorage.setItem('openLanguageSettings', 'true')
+      const result = await window.languagePreferences?.set(value)
+      if (result?.success) return
+      window.sessionStorage.removeItem('openLanguageSettings')
+      setLanguageError(result?.error ?? t('settings.languageSaveFailed'))
+    } catch {
+      setLanguageError(t('settings.languageSaveFailed'))
+    }
+    setIsChangingLanguage(false)
+  }
+
   const runFileAction = async (
     action: 'backup' | 'restore' | 'exportCsv' | 'importCsv',
   ): Promise<void> => {
     const bridge = getLocalDatabaseBridge()
-    if (!bridge) return
+    if (!bridge || isChangingLanguage) return
     setIsActionRunning(true)
     setActionMessage('')
     setActionError('')
     const result = await bridge[action]()
     setIsActionRunning(false)
     if (!result.success) {
-      setActionError(result.error ?? 'No se pudo completar la operacion.')
+      setActionError(result.error ?? t('common.theOperationCouldNotBeCompleted'))
       return
     }
     if (result.canceled) return
-    if (action === 'backup') setActionMessage('Respaldo creado correctamente.')
-    if (action === 'exportCsv') setActionMessage('Movimientos exportados correctamente.')
+    if (action === 'backup') setActionMessage(t('common.backupCreatedSuccessfully'))
+    if (action === 'exportCsv') setActionMessage(t('common.transactionsExportedSuccessfully'))
     if (action === 'importCsv') {
-      setActionMessage(`Importacion completada: ${result.imported ?? 0} nuevos, ${result.skipped ?? 0} duplicados.`)
+      setActionMessage(t('settings.importComplete', { p0: result.imported ?? 0, p1: result.skipped ?? 0 }))
       onRefresh()
     }
     if (action === 'restore') {
@@ -47,79 +67,101 @@ export function SettingsSection({
   }
 
   return (
-    <section className="card">
-      <header className="card__header">
-        <h2 className="card__title">Base de datos local</h2>
+    <div className="section-stack">
+      <section className="card">
+        <header className="card__header">
+          <h2 className="card__title">{t('navigation.settings')}</h2>
+        </header>
+        <div className="form-grid form-grid--inline">
+          <label className="form-grid__field" htmlFor="appLanguage">{t('settings.language')}</label>
+          <select
+            id="appLanguage"
+            className="form-grid__input"
+            value={getLanguage()}
+            disabled={isChangingLanguage || isActionRunning || !window.languagePreferences}
+            onChange={(event) => void changeLanguage(event.target.value)}
+          >
+            {Object.entries(LANGUAGES).map(([code, entry]) => (
+              <option key={code} value={code} lang={code}>{entry.name}</option>
+            ))}
+          </select>
+        </div>
+        {languageError ? <p className="message message--error" role="alert">{languageError}</p> : null}
+      </section>
+
+      <section className="card">
+        <header className="card__header">
+          <h2 className="card__title">{t('common.localDatabase')}</h2>
+          <p className="card__subtitle">
+            {t('settings.allFinancialInformationIsStoredOnThisDevice')}
+          </p>
+        </header>
+
+        <div className="section-toolbar">
+          <ActionButton iconOnly
+            className="button button--secondary"
+            type="button"
+            disabled={isLoading}
+            onClick={onRefresh}
+            icon="refresh"
+            label={isLoading ? t('common.checking') : t('common.refreshStatus')}
+          />
+          <ActionButton className="button button--secondary" type="button" disabled={isActionRunning || isChangingLanguage} onClick={() => void runFileAction('backup')}
+            icon="backup"
+            label={t('common.createBackup')}
+          />
+          <ActionButton className="button button--secondary" type="button" disabled={isActionRunning || isChangingLanguage} onClick={() => {
+            if (window.confirm(t('settings.restoringWillReplaceYourCurrentDataASafety'))) {
+              void runFileAction('restore')
+            }
+          }}
+            icon="undo"
+            label={t('common.restoreBackup')}
+          />
+          <ActionButton className="button button--secondary" type="button" disabled={isActionRunning || isChangingLanguage} onClick={() => void runFileAction('exportCsv')}
+            icon="download"
+            label={t('common.exportCsv')}
+          />
+          <ActionButton className="button button--secondary" type="button" disabled={isActionRunning || isChangingLanguage} onClick={() => void runFileAction('importCsv')}
+            icon="upload"
+            label={t('common.importCsv')}
+          />
+        </div>
+
+        {info ? (
+          <dl className="settings-database">
+            <div className="settings-database__row">
+              <dt>{t('common.status')}</dt>
+              <dd>{t('common.readyToUse')}</dd>
+            </div>
+            <div className="settings-database__row">
+              <dt>{t('common.file')}</dt>
+              <dd>{info.path}</dd>
+            </div>
+            <div className="settings-database__row">
+              <dt>{t('common.schemaVersion')}</dt>
+              <dd>{info.schemaVersion}</dd>
+            </div>
+            <div className="settings-database__row">
+              <dt>{t('common.journalMode')}</dt>
+              <dd>{info.journalMode.toUpperCase()}</dd>
+            </div>
+            <div className="settings-database__row">
+              <dt>{t('common.mainRecords')}</dt>
+              <dd>
+                {t('settings.recordCounts', { banks: info.banks, instruments: info.instruments, transactions: info.transactions })}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
+
+        {error ? <p className="message message--error">{error}</p> : null}
+        {actionMessage ? <p className="message message--success">{actionMessage}</p> : null}
+        {actionError ? <p className="message message--error">{actionError}</p> : null}
         <p className="card__subtitle">
-          Toda la informacion financiera se guarda exclusivamente en este dispositivo.
+          {t('settings.csvImportsUseInstrumentIdsToMatchTransactions')}
         </p>
-      </header>
-
-      <div className="section-toolbar">
-        <ActionButton iconOnly
-          className="button button--secondary"
-          type="button"
-          disabled={isLoading}
-          onClick={onRefresh}
-          icon="refresh"
-          label={isLoading ? 'Verificando...' : 'Actualizar estado'}
-        />
-        <ActionButton className="button button--secondary" type="button" disabled={isActionRunning} onClick={() => void runFileAction('backup')}
-          icon="backup"
-          label="Crear respaldo"
-        />
-        <ActionButton className="button button--secondary" type="button" disabled={isActionRunning} onClick={() => {
-          if (window.confirm('La restauracion reemplazara los datos actuales. Se conservara una copia de seguridad automatica. ¿Continuar?')) {
-            void runFileAction('restore')
-          }
-        }}
-          icon="undo"
-          label="Restaurar respaldo"
-        />
-        <ActionButton className="button button--secondary" type="button" disabled={isActionRunning} onClick={() => void runFileAction('exportCsv')}
-          icon="download"
-          label="Exportar CSV"
-        />
-        <ActionButton className="button button--secondary" type="button" disabled={isActionRunning} onClick={() => void runFileAction('importCsv')}
-          icon="upload"
-          label="Importar CSV"
-        />
-      </div>
-
-      {info ? (
-        <dl className="settings-database">
-          <div className="settings-database__row">
-            <dt>Estado</dt>
-            <dd>Lista para usarse</dd>
-          </div>
-          <div className="settings-database__row">
-            <dt>Archivo</dt>
-            <dd>{info.path}</dd>
-          </div>
-          <div className="settings-database__row">
-            <dt>Version del esquema</dt>
-            <dd>{info.schemaVersion}</dd>
-          </div>
-          <div className="settings-database__row">
-            <dt>Modo de escritura</dt>
-            <dd>{info.journalMode.toUpperCase()}</dd>
-          </div>
-          <div className="settings-database__row">
-            <dt>Registros principales</dt>
-            <dd>
-              {info.banks} bancos, {info.instruments} instrumentos, {info.transactions} movimientos
-            </dd>
-          </div>
-        </dl>
-      ) : null}
-
-      {error ? <p className="message message--error">{error}</p> : null}
-      {actionMessage ? <p className="message message--success">{actionMessage}</p> : null}
-      {actionError ? <p className="message message--error">{actionError}</p> : null}
-      <p className="card__subtitle">
-        El CSV usa identificadores de instrumento para evitar asignar movimientos a una cuenta incorrecta.
-        Puedes exportar primero una plantilla y editarla antes de importar.
-      </p>
-    </section>
+      </section>
+    </div>
   )
 }

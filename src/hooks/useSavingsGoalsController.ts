@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import { EMPTY_SAVINGS_GOAL_FORM } from '../app/appHelpers'
@@ -19,7 +20,7 @@ export function useSavingsGoalsController(instruments: FinancialInstrument[]) {
   const loadSavingsGoals = async (): Promise<void> => {
     const result = await apiClient.getSavingsGoals()
     if (!result.success) {
-      setSavingsGoalError(result.error ?? 'No se pudieron cargar las metas.')
+      setSavingsGoalError(result.error ?? t('feedback.savingsGoalsCouldNotBeLoaded'))
       return
     }
     setSavingsGoals(result.data ?? [])
@@ -52,10 +53,10 @@ export function useSavingsGoalsController(instruments: FinancialInstrument[]) {
       ? await apiClient.createSavingsGoal(savingsGoalForm)
       : await apiClient.updateSavingsGoal(editingSavingsGoalId, savingsGoalForm)
     if (!result.success) {
-      setSavingsGoalError(result.error ?? 'No se pudo guardar la meta.')
+      setSavingsGoalError(result.error ?? t('feedback.theSavingsGoalCouldNotBeSaved'))
       return
     }
-    setSavingsGoalMessage(editingSavingsGoalId === null ? 'Meta creada.' : 'Meta actualizada.')
+    setSavingsGoalMessage(editingSavingsGoalId === null ? t('feedback.savingsGoalCreated') : t('feedback.savingsGoalUpdated'))
     resetSavingsGoalForm()
     await loadSavingsGoals()
   }
@@ -63,10 +64,10 @@ export function useSavingsGoalsController(instruments: FinancialInstrument[]) {
   const handleSavingsGoalDelete = async (id: number): Promise<void> => {
     const result = await apiClient.deleteSavingsGoal(id)
     if (!result.success) {
-      setSavingsGoalError(result.error ?? 'No se pudo archivar la meta.')
+      setSavingsGoalError(result.error ?? t('feedback.theSavingsGoalCouldNotBeArchived'))
       return
     }
-    setSavingsGoalMessage('Meta archivada.')
+    setSavingsGoalMessage(t('feedback.savingsGoalArchived'))
     await loadSavingsGoals()
   }
 

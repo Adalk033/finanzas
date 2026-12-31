@@ -1,3 +1,4 @@
+import { getLocale, t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { FormModal } from '../FormModal'
 import { useState, type SyntheticEvent } from 'react'
@@ -18,10 +19,10 @@ import { NumberInput } from '../NumberInput'
 type CardTab = 'summary' | 'movements' | 'msi' | 'statements'
 type ActionPanel = 'purchase' | 'payment' | 'reconciliation' | null
 
-const utilizationFormatter = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 })
+const utilizationFormatter = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 })
 
 function formatCreditUtilization(value: number | null): string {
-  return value === null ? 'Sin límite definido' : `${utilizationFormatter.format(value)} % ocupado`
+  return value === null ? t('common.noLimitSet') : t('creditCards.used', { p0: utilizationFormatter.format(value) })
 }
 
 type CreditCardsSectionProps = {
@@ -73,9 +74,9 @@ function getStatementStatus(statement: CreditCardStatement | null): {
   label: string
   modifier: string
 } {
-  if (!statement) return { label: 'Sin corte pendiente', modifier: 'neutral' }
+  if (!statement) return { label: t('common.noPendingStatement'), modifier: 'neutral' }
   if (statement.isPaid || statement.outstandingAmount === 0) {
-    return { label: 'Pagado', modifier: 'success' }
+    return { label: t('field.paid'), modifier: 'success' }
   }
   const now = new Date()
   const today = [
@@ -83,8 +84,8 @@ function getStatementStatus(statement: CreditCardStatement | null): {
     String(now.getMonth() + 1).padStart(2, '0'),
     String(now.getDate()).padStart(2, '0'),
   ].join('-')
-  if (statement.paymentDueDate < today) return { label: 'Vencido', modifier: 'error' }
-  return { label: 'Pendiente', modifier: 'warning' }
+  if (statement.paymentDueDate < today) return { label: t('common.overdue'), modifier: 'error' }
+  return { label: t('common.pending'), modifier: 'warning' }
 }
 
 function MovementTable({
@@ -101,25 +102,25 @@ function MovementTable({
       <table className="table">
         <thead>
           <tr>
-            <th>Fecha</th>
-            <th>Descripción</th>
-            <th>Categoría</th>
-            <th>Plan</th>
-            <th>Monto</th>
+            <th>{t('common.date')}</th>
+            <th>{t('field.description')}</th>
+            <th>{t('field.category')}</th>
+            <th>{t('common.plan')}</th>
+            <th>{t('field.amount')}</th>
           </tr>
         </thead>
         <tbody>
-          {isLoading ? <tr><td colSpan={5}>Cargando movimientos...</td></tr> : null}
+          {isLoading ? <tr><td colSpan={5}>{t('common.loadingTransactions')}</td></tr> : null}
           {!isLoading && movements.length === 0 ? <tr><td colSpan={5}>{emptyMessage}</td></tr> : null}
           {!isLoading ? movements.map((movement) => (
             <tr key={movement.id}>
               <td>{formatIsoDate(movement.transactionDate)}</td>
-              <td>{movement.description ?? 'Sin descripción'}</td>
+              <td>{movement.description ?? t('common.noDescription')}</td>
               <td>
-                {movement.categoryName ?? 'Sin categoría'}
+                {movement.categoryName ?? t('common.noCategory')}
                 {movement.subcategoryName ? ` / ${movement.subcategoryName}` : ''}
               </td>
-              <td>{movement.isMsi ? `${movement.msiMonths} MSI` : 'Una exhibicion'}</td>
+              <td>{movement.isMsi ? t('creditCards.monthsInterestFree', { msiMonths: movement.msiMonths ?? '-' }) : t('common.oneTimePayment')}</td>
               <td className="table__amount">{formatCurrency(movement.amount)}</td>
             </tr>
           )) : null}
@@ -177,7 +178,7 @@ export function CreditCardsSection({
   const [actionPanel, setActionPanel] = useState<ActionPanel>(null)
   const [reconciliationBalance, setReconciliationBalance] = useState('')
   const [reconciliationDate, setReconciliationDate] = useState(todayIso)
-  const [reconciliationNotes, setReconciliationNotes] = useState('Conciliación manual')
+  const [reconciliationNotes, setReconciliationNotes] = useState(t('common.manualReconciliation'))
   const statementStatus = getStatementStatus(currentStatement)
 
   const handleActionToggle = (nextPanel: Exclude<ActionPanel, null>): void => {
@@ -188,7 +189,7 @@ export function CreditCardsSection({
     if (selectedCard === null) return
     setReconciliationBalance(String(selectedCard.currentBalance ?? 0))
     setReconciliationDate(todayIso())
-    setReconciliationNotes('Conciliación manual')
+    setReconciliationNotes(t('common.manualReconciliation'))
     setActionPanel('reconciliation')
   }
 
@@ -210,20 +211,20 @@ export function CreditCardsSection({
     <section className="card credit-cards">
       <header className="card__header credit-cards__header">
         <div>
-          <h2 className="card__title">Tarjetas de crédito</h2>
-          <p className="card__subtitle">Consulta lo que debes, registra compras y abona desde tus cuentas de débito.</p>
+          <h2 className="card__title">{t('navigation.creditCards')}</h2>
+          <p className="card__subtitle">{t('creditCards.reviewWhatYouOweRecordPurchasesAndPay')}</p>
         </div>
-        <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReload} icon="refresh" label="Actualizar" />
+        <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReload} icon="refresh" label={t('common.refresh')} />
       </header>
 
       {creditCardInstruments.length === 0 ? (
         <div className="credit-cards__empty">
-          <h3>Aún no tienes tarjetas</h3>
-          <p>Crea una tarjeta de crédito en Instrumentos para comenzar.</p>
+          <h3>{t('common.youHaveNoCreditCardsYet')}</h3>
+          <p>{t('creditCards.createACreditCardInInstrumentsToGet')}</p>
         </div>
       ) : (
         <>
-          <div className="credit-card-picker" aria-label="Selecciona una tarjeta">
+          <div className="credit-card-picker" aria-label={t('common.selectACard')}>
             {creditCardInstruments.map((card) => (
               <button
                 key={card.id}
@@ -235,7 +236,7 @@ export function CreditCardsSection({
                   setActionPanel(null)
                 }}
               >
-                <span className="credit-card-picker__bank">{card.bankName ?? 'Tarjeta'}</span>
+                <span className="credit-card-picker__bank">{card.bankName ?? t('common.card')}</span>
                 <strong>{card.name}</strong>
                 <span>•••• {card.lastFour ?? '----'}</span>
                 <span className="credit-card-picker__utilization">
@@ -249,29 +250,29 @@ export function CreditCardsSection({
             <>
               <article className="credit-card-overview">
                 <div className="credit-card-overview__identity">
-                  <span>{selectedCard.bankName ?? 'Tarjeta de crédito'}</span>
+                  <span>{selectedCard.bankName ?? t('common.creditCard')}</span>
                   <h3>{selectedCard.name}</h3>
-                  <p>Terminación {selectedCard.lastFour ?? 'sin registrar'}</p>
+                  <p>{t('common.endingIn')}{' '}{selectedCard.lastFour ?? t('common.notRecorded2')}</p>
                 </div>
 
                 <div className="credit-card-overview__metrics">
                   <div>
-                    <span>Saldo actual</span>
+                    <span>{t('field.currentBalance')}</span>
                     <strong>{formatCurrency(selectedCard.currentBalance)}</strong>
                   </div>
                   <div>
-                    <span>Disponible</span>
+                    <span>{t('common.available')}</span>
                     <strong className="credit-cards__positive">{formatCurrency(selectedCard.availableCredit)}</strong>
                   </div>
                   <div>
-                    <span>Limite</span>
+                    <span>{t('common.limit')}</span>
                     <strong>{formatCurrency(selectedCard.creditLimit)}</strong>
                     <small>{formatCreditUtilization(selectedCard.creditUtilization)}</small>
                   </div>
                   <div>
-                    <span>Ciclo</span>
-                    <strong>Corte día {selectedCard.cutOffDay ?? '-'}</strong>
-                    <small>Pago día {selectedCard.paymentDueDay ?? '-'}</small>
+                    <span>{t('common.cycle')}</span>
+                    <strong>{t('common.closingDay')}{' '}{selectedCard.cutOffDay ?? '-'}</strong>
+                    <small>{t('common.paymentDay')}{' '}{selectedCard.paymentDueDay ?? '-'}</small>
                   </div>
                 </div>
 
@@ -280,11 +281,11 @@ export function CreditCardsSection({
                     {statementStatus.label}
                   </span>
                   <div>
-                    <span>Estado pendiente</span>
+                    <span>{t('common.outstandingStatement')}</span>
                     <strong>{formatCurrency(currentStatement?.outstandingAmount ?? 0)}</strong>
                   </div>
                   <div>
-                    <span>Fecha límite</span>
+                    <span>{t('common.dueDate')}</span>
                     <strong>{formatIsoDate(currentStatement?.paymentDueDate)}</strong>
                   </div>
                 </div>
@@ -296,14 +297,14 @@ export function CreditCardsSection({
                   type="button"
                   onClick={() => handleActionToggle('purchase')}
                   icon={actionPanel === 'purchase' ? 'close' : 'plus'}
-                  label={actionPanel === 'purchase' ? 'Cerrar compra' : 'Registrar compra'}
+                  label={actionPanel === 'purchase' ? t('common.closePurchaseForm') : t('common.recordPurchase')}
                 />
                 <ActionButton
                   className="button button--secondary"
                   type="button"
                   onClick={() => handleActionToggle('payment')}
                   icon={actionPanel === 'payment' ? 'close' : 'payment'}
-                  label={actionPanel === 'payment' ? 'Cerrar abono' : 'Abonar a tarjeta'}
+                  label={actionPanel === 'payment' ? t('common.closePaymentForm') : t('common.payCard')}
                 />
                 <ActionButton
                   className="button button--secondary"
@@ -317,7 +318,7 @@ export function CreditCardsSection({
                     }
                   }}
                   icon="balance"
-                  label={actionPanel === 'reconciliation' ? 'Cerrar conciliación' : 'Conciliar saldo'}
+                  label={actionPanel === 'reconciliation' ? t('common.closeReconciliation') : t('common.reconcileBalance')}
                 />
               </div>
 
@@ -325,24 +326,24 @@ export function CreditCardsSection({
               {actionMessage ? <p className="message message--success">{actionMessage}</p> : null}
 
               {actionPanel === 'purchase' ? (
-                <FormModal title="Registrar compra" onClose={() => setActionPanel(null)} error={actionError} message={actionMessage}>
+                <FormModal title={t('common.recordPurchase')} onClose={() => setActionPanel(null)} error={actionError} message={actionMessage}>
                   <header className="form-modal__intro">
-                    <h3>Registrar compra</h3>
-                    <p>La compra se aplicará directamente al saldo de {selectedCard.name}.</p>
+                    <h3>{t('common.recordPurchase')}</h3>
+                    <p>{t('creditCards.thePurchaseWillBeAppliedDirectlyToThe')}{' '}{selectedCard.name}.</p>
                   </header>
                   <form className="form-grid credit-card-form-panel__form" onSubmit={onPurchaseSubmit}>
-                    <label className="form-grid__field" htmlFor="cardPurchaseDescription">Descripción</label>
+                    <label className="form-grid__field" htmlFor="cardPurchaseDescription">{t('field.description')}</label>
                     <input
                       id="cardPurchaseDescription"
                       className="form-grid__input"
                       value={purchaseForm.description}
                       maxLength={255}
                       onChange={(event) => onPurchaseFormChange({ ...purchaseForm, description: event.target.value })}
-                      placeholder="Supermercado, restaurante, compra en linea..."
+                      placeholder={t('creditCards.groceriesRestaurantOnlinePurchase')}
                       required
                     />
 
-                    <label className="form-grid__field" htmlFor="cardPurchaseAmount">Monto</label>
+                    <label className="form-grid__field" htmlFor="cardPurchaseAmount">{t('field.amount')}</label>
                     <NumberInput
                       id="cardPurchaseAmount"
                       className="form-grid__input"
@@ -354,7 +355,7 @@ export function CreditCardsSection({
                       required
                     />
 
-                    <label className="form-grid__field" htmlFor="cardPurchaseDate">Fecha</label>
+                    <label className="form-grid__field" htmlFor="cardPurchaseDate">{t('common.date')}</label>
                     <input
                       id="cardPurchaseDate"
                       className="form-grid__input"
@@ -364,7 +365,7 @@ export function CreditCardsSection({
                       required
                     />
 
-                    <label className="form-grid__field" htmlFor="cardPurchaseCategory">Categoría</label>
+                    <label className="form-grid__field" htmlFor="cardPurchaseCategory">{t('field.category')}</label>
                     <select
                       id="cardPurchaseCategory"
                       className="form-grid__input"
@@ -375,7 +376,7 @@ export function CreditCardsSection({
                         subcategoryId: null,
                       })}
                     >
-                      <option value="">Sin categoría</option>
+                      <option value="">{t('common.noCategory')}</option>
                       {purchaseCategoryOptions.map((category) => (
                         <option key={category.id} value={category.id}>{category.name}</option>
                       ))}
@@ -383,7 +384,7 @@ export function CreditCardsSection({
 
                     {purchaseSubcategoryOptions.length > 0 ? (
                       <>
-                        <label className="form-grid__field" htmlFor="cardPurchaseSubcategory">Subcategoría</label>
+                        <label className="form-grid__field" htmlFor="cardPurchaseSubcategory">{t('field.subcategory')}</label>
                         <select
                           id="cardPurchaseSubcategory"
                           className="form-grid__input"
@@ -393,7 +394,7 @@ export function CreditCardsSection({
                             subcategoryId: event.target.value ? Number(event.target.value) : null,
                           })}
                         >
-                          <option value="">Sin subcategoría</option>
+                          <option value="">{t('common.noSubcategory')}</option>
                           {purchaseSubcategoryOptions.map((subcategory) => (
                             <option key={subcategory.id} value={subcategory.id}>{subcategory.name}</option>
                           ))}
@@ -412,12 +413,12 @@ export function CreditCardsSection({
                           msiMonths: event.target.checked ? (purchaseForm.msiMonths ?? 2) : null,
                         })}
                       />
-                      Compra a meses sin intereses
+                      {t('field.interestFreeInstallmentPurchase')}
                     </label>
 
                     {purchaseForm.isMsi ? (
                       <>
-                        <label className="form-grid__field" htmlFor="cardPurchaseMsiMonths">Plazo MSI (meses, mínimo 2)</label>
+                        <label className="form-grid__field" htmlFor="cardPurchaseMsiMonths">{t('creditCards.interestFreeTermMonthsAtLeast2')}</label>
                         <NumberInput
                           id="cardPurchaseMsiMonths"
                           className="form-grid__input"
@@ -435,42 +436,42 @@ export function CreditCardsSection({
                     ) : null}
 
                     <div className="form-grid__actions">
-                      <ActionButton className="button button--primary" type="submit" disabled={!hasConfig} icon="save" label="Guardar compra" />
-                      <ActionButton iconOnly className="button button--secondary" type="button" onClick={onResetPurchase} icon="reset" label="Limpiar" />
+                      <ActionButton className="button button--primary" type="submit" disabled={!hasConfig} icon="save" label={t('common.savePurchase')} />
+                      <ActionButton iconOnly className="button button--secondary" type="button" onClick={onResetPurchase} icon="reset" label={t('common.clear')} />
                     </div>
                   </form>
                 </FormModal>
               ) : null}
 
               {actionPanel === 'payment' ? (
-                <FormModal title="Abonar a tarjeta" onClose={() => setActionPanel(null)} error={actionError} message={actionMessage}>
+                <FormModal title={t('common.payCard')} onClose={() => setActionPanel(null)} error={actionError} message={actionMessage}>
                   <header className="form-modal__intro">
-                    <h3>Registrar abono</h3>
-                    <p>Puedes abonar cualquier monto desde una cuenta o tarjeta de débito. El saldo de ambos instrumentos se actualizará en una sola operación.</p>
+                    <h3>{t('common.recordCardPayment')}</h3>
+                    <p>{t('creditCards.youCanPayAnyAmountFromAnAccount')}</p>
                   </header>
                   {paymentSourceInstruments.length === 0 ? (
-                    <p className="message message--error">No tienes una cuenta de débito en la misma moneda que esta tarjeta.</p>
+                    <p className="message message--error">{t('creditCards.youHaveNoDebitAccountInTheSame')}</p>
                   ) : null}
                   <div className="payment-presets">
                     <ActionButton type="button" onClick={() => onSetPaymentAmount(currentStatement?.minimumPayment ?? null)}
                       icon="minimum"
-                      label={`Mínimo: ${formatCurrency(currentStatement?.minimumPayment ?? null)}`}
+                      label={t('creditCards.minimum', { p0: formatCurrency(currentStatement?.minimumPayment ?? null) })}
                     />
                     <ActionButton type="button" onClick={() => onSetPaymentAmount(currentStatement?.noInterestPayment ?? null)}
                       icon="shield"
-                      label={`Sin intereses: ${formatCurrency(currentStatement?.noInterestPayment ?? null)}`}
+                      label={t('creditCards.toAvoidInterest', { p0: formatCurrency(currentStatement?.noInterestPayment ?? null) })}
                     />
                     <ActionButton type="button" onClick={() => onSetPaymentAmount(currentStatement?.outstandingAmount ?? null)}
                       icon="statement"
-                      label={`Estado pendiente: ${formatCurrency(currentStatement?.outstandingAmount ?? null)}`}
+                      label={t('creditCards.outstandingStatement', { p0: formatCurrency(currentStatement?.outstandingAmount ?? null) })}
                     />
                     <ActionButton type="button" onClick={() => onSetPaymentAmount(selectedCard.currentBalance)}
                       icon="wallet"
-                      label={`Saldo total: ${formatCurrency(selectedCard.currentBalance)}`}
+                      label={t('creditCards.totalBalance', { p0: formatCurrency(selectedCard.currentBalance) })}
                     />
                   </div>
                   <form className="form-grid credit-card-form-panel__form" onSubmit={onPaymentSubmit}>
-                    <label className="form-grid__field" htmlFor="cardPaymentSource">Cuenta de débito origen</label>
+                    <label className="form-grid__field" htmlFor="cardPaymentSource">{t('common.sourceDebitAccount')}</label>
                     <select
                       id="cardPaymentSource"
                       className="form-grid__input"
@@ -481,15 +482,15 @@ export function CreditCardsSection({
                       })}
                       required
                     >
-                      <option value={0}>Selecciona una cuenta</option>
+                      <option value={0}>{t('common.selectAnAccount')}</option>
                       {paymentSourceInstruments.map((instrument) => (
                         <option key={instrument.id} value={instrument.id}>
-                          {instrument.name} · Disponible {formatCurrency(instrument.currentAmount)}
+                          {instrument.name} {t('common.available2')}{' '}{formatCurrency(instrument.currentAmount)}
                         </option>
                       ))}
                     </select>
 
-                    <label className="form-grid__field" htmlFor="cardPaymentAmount">Monto del abono</label>
+                    <label className="form-grid__field" htmlFor="cardPaymentAmount">{t('common.paymentAmount')}</label>
                     <NumberInput
                       id="cardPaymentAmount"
                       className="form-grid__input"
@@ -504,7 +505,7 @@ export function CreditCardsSection({
                       required
                     />
 
-                    <label className="form-grid__field" htmlFor="cardPaymentDate">Fecha</label>
+                    <label className="form-grid__field" htmlFor="cardPaymentDate">{t('common.date')}</label>
                     <input
                       id="cardPaymentDate"
                       className="form-grid__input"
@@ -520,22 +521,22 @@ export function CreditCardsSection({
                     <div className="form-grid__actions">
                       <ActionButton className="button button--primary" type="submit" disabled={!hasConfig || paymentSourceInstruments.length === 0}
                         icon="payment"
-                        label="Aplicar abono"
+                        label={t('common.applyPayment')}
                       />
-                      <ActionButton iconOnly className="button button--secondary" type="button" onClick={onResetPayment} icon="reset" label="Limpiar" />
+                      <ActionButton iconOnly className="button button--secondary" type="button" onClick={onResetPayment} icon="reset" label={t('common.clear')} />
                     </div>
                   </form>
                 </FormModal>
               ) : null}
 
               {actionPanel === 'reconciliation' ? (
-                <FormModal title="Conciliar saldo" onClose={() => setActionPanel(null)} error={actionError} message={actionMessage}>
+                <FormModal title={t('common.reconcileBalance')} onClose={() => setActionPanel(null)} error={actionError} message={actionMessage}>
                   <header className="form-modal__intro">
-                    <h3>Conciliar saldo</h3>
-                    <p>Registra la deuda real indicada por el banco para crear un ajuste auditable y conservar el historial de la tarjeta.</p>
+                    <h3>{t('common.reconcileBalance')}</h3>
+                    <p>{t('creditCards.enterTheActualDebtShownByTheBank')}</p>
                   </header>
                   <form className="form-grid credit-card-form-panel__form" onSubmit={(event) => { void submitReconciliation(event) }}>
-                    <label className="form-grid__field" htmlFor="creditReconciliationBalance">Saldo real de la deuda</label>
+                    <label className="form-grid__field" htmlFor="creditReconciliationBalance">{t('common.actualDebtBalance')}</label>
                     <input
                       id="creditReconciliationBalance"
                       className="form-grid__input"
@@ -547,7 +548,7 @@ export function CreditCardsSection({
                       required
                     />
 
-                    <label className="form-grid__field" htmlFor="creditReconciliationDate">Fecha de conciliación</label>
+                    <label className="form-grid__field" htmlFor="creditReconciliationDate">{t('field.reconciliationDate')}</label>
                     <input
                       id="creditReconciliationDate"
                       className="form-grid__input"
@@ -557,7 +558,7 @@ export function CreditCardsSection({
                       required
                     />
 
-                    <label className="form-grid__field" htmlFor="creditReconciliationNotes">Notas</label>
+                    <label className="form-grid__field" htmlFor="creditReconciliationNotes">{t('field.notes')}</label>
                     <input
                       id="creditReconciliationNotes"
                       className="form-grid__input"
@@ -568,22 +569,22 @@ export function CreditCardsSection({
                     />
 
                     <div className="form-grid__actions">
-                      <ActionButton className="button button--primary" type="submit" icon="balance" label="Aplicar conciliación" />
+                      <ActionButton className="button button--primary" type="submit" icon="balance" label={t('common.applyReconciliation')} />
                       <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => setActionPanel(null)}
                         icon="close"
-                        label="Cancelar"
+                        label={t('common.cancel')}
                       />
                     </div>
                   </form>
                 </FormModal>
               ) : null}
 
-              <nav className="credit-card-tabs" aria-label="Detalle de tarjeta">
+              <nav className="credit-card-tabs" aria-label={t('common.cardDetails')}>
                 {([
-                  ['summary', 'Resumen'],
-                  ['movements', 'Movimientos'],
+                  ['summary', t('navigation.overview')],
+                  ['movements', t('navigation.transactions')],
                   ['msi', `MSI (${activeMsiPurchases.length})`],
-                  ['statements', 'Estados'],
+                  ['statements', t('common.statements')],
                 ] as Array<[CardTab, string]>).map(([key, label]) => (
                   <button
                     key={key}
@@ -600,21 +601,21 @@ export function CreditCardsSection({
                 <div className="credit-card-tab-content">
                   <div className="credit-card-summary-grid">
                     <article className="mini-card">
-                      <h3 className="mini-card__title">Próximo pago</h3>
+                      <h3 className="mini-card__title">{t('common.nextPayment')}</h3>
                       <dl className="credit-card-detail-list">
-                        <div><dt>Corte</dt><dd>{formatIsoDate(currentStatement?.cutOffDate)}</dd></div>
-                        <div><dt>Fecha límite</dt><dd>{formatIsoDate(currentStatement?.paymentDueDate)}</dd></div>
-                        <div><dt>Pago mínimo</dt><dd>{formatCurrency(currentStatement?.minimumPayment ?? null)}</dd></div>
-                        <div><dt>Sin intereses</dt><dd>{formatCurrency(currentStatement?.noInterestPayment ?? null)}</dd></div>
-                        <div><dt>Pendiente</dt><dd>{formatCurrency(currentStatement?.outstandingAmount ?? 0)}</dd></div>
+                        <div><dt>{t('common.statementClosing')}</dt><dd>{formatIsoDate(currentStatement?.cutOffDate)}</dd></div>
+                        <div><dt>{t('common.dueDate')}</dt><dd>{formatIsoDate(currentStatement?.paymentDueDate)}</dd></div>
+                        <div><dt>{t('field.minimumPayment')}</dt><dd>{formatCurrency(currentStatement?.minimumPayment ?? null)}</dd></div>
+                        <div><dt>{t('common.toAvoidInterest')}</dt><dd>{formatCurrency(currentStatement?.noInterestPayment ?? null)}</dd></div>
+                        <div><dt>{t('common.pending')}</dt><dd>{formatCurrency(currentStatement?.outstandingAmount ?? 0)}</dd></div>
                       </dl>
                     </article>
                     <article className="mini-card">
-                      <h3 className="mini-card__title">Actividad reciente</h3>
+                      <h3 className="mini-card__title">{t('common.recentActivity')}</h3>
                       <MovementTable
                         movements={cardMovements.slice(0, 5)}
                         isLoading={isCardMovementsLoading}
-                        emptyMessage="Todavía no hay compras en esta tarjeta."
+                        emptyMessage={t('common.noPurchasesOnThisCardYet')}
                       />
                     </article>
                   </div>
@@ -624,31 +625,31 @@ export function CreditCardsSection({
               {activeTab === 'movements' ? (
                 <div className="credit-card-tab-content">
                   <article className="mini-card">
-                    <h3 className="mini-card__title">Compras y devoluciones</h3>
+                    <h3 className="mini-card__title">{t('common.purchasesAndRefunds')}</h3>
                     <MovementTable
                       movements={cardMovements}
                       isLoading={isCardMovementsLoading}
-                      emptyMessage="No hay movimientos para esta tarjeta."
+                      emptyMessage={t('common.noTransactionsForThisCard')}
                     />
                   </article>
                   <article className="mini-card">
-                    <h3 className="mini-card__title">Pagos realizados</h3>
+                    <h3 className="mini-card__title">{t('common.paymentsMade')}</h3>
                     <div className="table-wrap">
                       <table className="table">
-                        <thead><tr><th>Fecha</th><th>Cuenta origen</th><th>Descripción</th><th>Monto</th><th>Acciones</th></tr></thead>
+                        <thead><tr><th>{t('common.date')}</th><th>{t('common.sourceAccount')}</th><th>{t('field.description')}</th><th>{t('field.amount')}</th><th>{t('common.actions')}</th></tr></thead>
                         <tbody>
                           {selectedCardPayments.length === 0
-                            ? <tr><td colSpan={5}>No hay pagos registrados.</td></tr>
+                            ? <tr><td colSpan={5}>{t('common.noPaymentsRecorded')}</td></tr>
                             : selectedCardPayments.map((payment) => (
                               <tr key={payment.id}>
                                 <td>{formatIsoDate(payment.transferDate)}</td>
                                 <td>{payment.sourceInstrumentName ?? '-'}</td>
-                                <td>{payment.description ?? 'Abono a tarjeta'}</td>
+                                <td>{payment.description ?? t('common.cardPayment')}</td>
                                 <td className="table__amount table__amount--positive">{formatCurrency(payment.amount)}</td>
                                 <td>
                                   <ActionButton iconOnly className="button button--danger" type="button" onClick={() => onDeletePayment(payment.id)}
                                     icon="trash"
-                                    label="Eliminar"
+                                    label={t('common.delete')}
                                   />
                                 </td>
                               </tr>
@@ -663,23 +664,23 @@ export function CreditCardsSection({
               {activeTab === 'msi' ? (
                 <div className="credit-card-tab-content">
                   <article className="mini-card">
-                    <h3 className="mini-card__title">Compras a meses activas</h3>
-                    <p className="mini-card__subtitle">Consulta la mensualidad y el plazo restante de cada compra.</p>
+                    <h3 className="mini-card__title">{t('common.activeInstallmentPurchases')}</h3>
+                    <p className="mini-card__subtitle">{t('creditCards.seeTheMonthlyPaymentAndRemainingTermFor')}</p>
                     <div className="table-wrap">
                       <table className="table">
                         <thead>
-                          <tr><th>Compra</th><th>Fecha</th><th>Original</th><th>Mensualidad</th><th>Restantes</th></tr>
+                          <tr><th>{t('common.purchase')}</th><th>{t('common.date')}</th><th>{t('common.original')}</th><th>{t('common.monthlyPayment')}</th><th>{t('common.remaining')}</th></tr>
                         </thead>
                         <tbody>
                           {activeMsiPurchases.length === 0
-                            ? <tr><td colSpan={5}>No tienes compras MSI activas.</td></tr>
+                            ? <tr><td colSpan={5}>{t('creditCards.youHaveNoActiveInterestFreeInstallmentPurchases')}</td></tr>
                             : activeMsiPurchases.map((purchase) => (
                               <tr key={purchase.id}>
-                                <td>{purchase.description ?? 'Compra MSI'}</td>
+                                <td>{purchase.description ?? t('common.interestFreePurchase')}</td>
                                 <td>{formatIsoDate(purchase.transactionDate)}</td>
                                 <td className="table__amount">{formatCurrency(purchase.amount)}</td>
                                 <td className="table__amount">{formatCurrency(purchase.msiMonthlyAmount)}</td>
-                                <td>{purchase.msiRemaining ?? purchase.msiMonths} de {purchase.msiMonths}</td>
+                                <td>{purchase.msiRemaining ?? purchase.msiMonths} {t('common.of')}{' '}{purchase.msiMonths}</td>
                               </tr>
                             ))}
                         </tbody>
@@ -695,18 +696,18 @@ export function CreditCardsSection({
                   {statementMessage ? <p className="message message--success">{statementMessage}</p> : null}
                   <article className="mini-card">
                     <header className="mini-card__header">
-                      <h3 className="mini-card__title">Historial de estados</h3>
-                      <p className="mini-card__subtitle">Se generan automáticamente con el día de corte de la tarjeta.</p>
+                      <h3 className="mini-card__title">{t('common.statementHistory')}</h3>
+                      <p className="mini-card__subtitle">{t('creditCards.statementsAreGeneratedAutomaticallyOnTheCardClosing')}</p>
                     </header>
                     <div className="table-wrap">
                       <table className="table">
                         <thead>
-                          <tr><th>Corte</th><th>Fecha límite</th><th>Total</th><th>Pagado</th><th>Estado</th><th>Acciones</th></tr>
+                          <tr><th>{t('common.statementClosing')}</th><th>{t('common.dueDate')}</th><th>{t('common.total')}</th><th>{t('field.paid')}</th><th>{t('common.status')}</th><th>{t('common.actions')}</th></tr>
                         </thead>
                         <tbody>
-                          {isStatementsLoading ? <tr><td colSpan={6}>Generando estados...</td></tr> : null}
+                          {isStatementsLoading ? <tr><td colSpan={6}>{t('common.generatingStatements')}</td></tr> : null}
                           {!isStatementsLoading && selectedCardStatements.length === 0
-                            ? <tr><td colSpan={6}>El primer estado aparecerá después del corte.</td></tr>
+                            ? <tr><td colSpan={6}>{t('creditCards.theFirstStatementWillAppearAfterClosing')}</td></tr>
                             : selectedCardStatements.map((statement) => {
                               const status = getStatementStatus(statement)
                               return (
@@ -720,11 +721,11 @@ export function CreditCardsSection({
                                     <div className="table__actions">
                                       <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => onLoadStatementMovements(statement)}
                                         icon="eye"
-                                        label="Detalle"
+                                        label={t('common.details')}
                                       />
                                       <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => onStartStatementEdit(statement)}
                                         icon="edit"
-                                        label="Ajustar"
+                                        label={t('common.adjust')}
                                       />
                                     </div>
                                   </td>
@@ -736,12 +737,12 @@ export function CreditCardsSection({
                     </div>
 
                     {editingStatementId !== null ? (
-                      <FormModal title="Ajustar estado bancario" onClose={onCancelStatementUpdate} error={statementError} message={statementMessage}>
+                      <FormModal title={t('common.adjustBankStatement')} onClose={onCancelStatementUpdate} error={statementError} message={statementMessage}>
                         <header className="form-modal__intro">
-                          <h4>Ajustar datos del estado bancario</h4>
+                          <h4>{t('common.adjustBankStatementDetails')}</h4>
                         </header>
                         <div className="form-grid">
-                          <label className="form-grid__field" htmlFor="statementDueDate">Fecha límite</label>
+                          <label className="form-grid__field" htmlFor="statementDueDate">{t('common.dueDate')}</label>
                           <input
                             id="statementDueDate"
                             className="form-grid__input"
@@ -752,7 +753,7 @@ export function CreditCardsSection({
                               paymentDueDate: event.target.value,
                             })}
                           />
-                          <label className="form-grid__field" htmlFor="statementMinimum">Pago minimo</label>
+                          <label className="form-grid__field" htmlFor="statementMinimum">{t('common.minimumPayment')}</label>
                           <NumberInput
                             id="statementMinimum"
                             className="form-grid__input"
@@ -765,7 +766,7 @@ export function CreditCardsSection({
                               minimumPayment,
                             })}
                           />
-                          <label className="form-grid__field" htmlFor="statementNoInterest">Para no generar intereses</label>
+                          <label className="form-grid__field" htmlFor="statementNoInterest">{t('common.toAvoidInterest')}</label>
                           <NumberInput
                             id="statementNoInterest"
                             className="form-grid__input"
@@ -781,11 +782,11 @@ export function CreditCardsSection({
                           <div className="form-grid__actions">
                             <ActionButton className="button button--primary" type="button" onClick={onSaveStatementUpdate}
                               icon="save"
-                              label="Guardar ajustes"
+                              label={t('common.saveAdjustments')}
                             />
                             <ActionButton iconOnly className="button button--secondary" type="button" onClick={onCancelStatementUpdate}
                               icon="close"
-                              label="Cancelar"
+                              label={t('common.cancel')}
                             />
                           </div>
                         </div>
@@ -794,14 +795,14 @@ export function CreditCardsSection({
 
                     {selectedStatementDetail ? (
                       <div className="statement-movements">
-                        <h4>Movimientos del corte {formatIsoDate(selectedStatementDetail.cutOffDate)}</h4>
+                        <h4>{t('common.statementTransactions')}{' '}{formatIsoDate(selectedStatementDetail.cutOffDate)}</h4>
                         {selectedStatementDetail.reconciliationApplied > 0 ? (
-                          <p>Ajustes a favor aplicados al corte {formatCurrency(selectedStatementDetail.reconciliationApplied)}</p>
+                          <p>{t('common.creditsAppliedToTheStatement')}{' '}{formatCurrency(selectedStatementDetail.reconciliationApplied)}</p>
                         ) : null}
                         <MovementTable
                           movements={statementMovements}
                           isLoading={isStatementMovementsLoading}
-                          emptyMessage="No hay movimientos en este estado."
+                          emptyMessage={t('common.noTransactionsInThisStatement')}
                         />
                       </div>
                     ) : null}

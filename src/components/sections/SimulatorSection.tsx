@@ -1,7 +1,8 @@
+import { t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { FormModal } from '../FormModal'
 import { useState, type SyntheticEvent } from 'react'
-import { formatCurrency, getSimulationScenarioLabel } from '../../app/appHelpers'
+import { formatCurrency, formatMonthCount, getSimulationScenarioLabel } from '../../app/appHelpers'
 import type {
   FinancialInstrument,
   Simulation,
@@ -54,8 +55,8 @@ export function SimulatorSection({
   return (
     <section className="card">
       <header className="card__header">
-        <h2 className="card__title">Simulador financiero</h2>
-        <p className="card__subtitle">Analiza escenarios antes de comprometer tu flujo financiero.</p>
+        <h2 className="card__title">{t('common.financialSimulator')}</h2>
+        <p className="card__subtitle">{t('simulator.exploreScenariosBeforeCommittingYourCashFlow')}</p>
       </header>
 
       {simulationMessage ? <p className="message message--success">{simulationMessage}</p> : null}
@@ -67,12 +68,12 @@ export function SimulatorSection({
           setIsFormOpen((value) => !value)
         }}
           icon={isFormOpen ? 'close' : 'plus'}
-          label={isFormOpen ? 'Ocultar formulario' : 'Nueva simulacion'}
+          label={isFormOpen ? t('common.hideForm') : t('common.newSimulation')}
         />
         <div className="section-toolbar__spacer" />
         <ActionButton iconOnly className="button button--secondary" type="button" disabled={!hasConfig || isSimulationsLoading} onClick={onReload}
           icon="refresh"
-          label={isSimulationsLoading ? 'Cargando...' : 'Recargar historial'}
+          label={isSimulationsLoading ? t('common.loading') : t('common.reloadHistory')}
         />
       </div>
 
@@ -82,12 +83,12 @@ export function SimulatorSection({
 
       <div className="section-stack">
         {isFormOpen ? (
-            <FormModal title={editingSimulationId === null ? 'Nueva simulación' : 'Editar simulación'} onClose={() => setIsFormOpen(false)} error={simulationError} message={simulationMessage}>
-              <p className="card__subtitle">Al guardar se recalcula el escenario con tus datos financieros actuales.</p>
+            <FormModal title={editingSimulationId === null ? t('common.newSimulation') : t('common.editSimulation')} onClose={() => setIsFormOpen(false)} error={simulationError} message={simulationMessage}>
+              <p className="card__subtitle">{t('simulator.savingRecalculatesTheScenarioUsingYourCurrentFinancial')}</p>
               <form className="form-grid" onSubmit={async (event) => {
                 if (await onSubmit(event)) setIsFormOpen(false)
               }}>
-            <label className="form-grid__field" htmlFor="simulationName">Nombre</label>
+            <label className="form-grid__field" htmlFor="simulationName">{t('field.name')}</label>
             <input
               id="simulationName"
               className="form-grid__input"
@@ -98,7 +99,7 @@ export function SimulatorSection({
               }}
             />
 
-            <label className="form-grid__field" htmlFor="simulationDate">Fecha</label>
+            <label className="form-grid__field" htmlFor="simulationDate">{t('common.date')}</label>
             <input
               id="simulationDate"
               className="form-grid__input"
@@ -109,7 +110,7 @@ export function SimulatorSection({
               }}
             />
 
-            <label className="form-grid__field" htmlFor="simulationType">Escenario</label>
+            <label className="form-grid__field" htmlFor="simulationType">{t('field.scenario')}</label>
             <select
               id="simulationType"
               className="form-grid__input"
@@ -118,14 +119,14 @@ export function SimulatorSection({
                 onScenarioTypeChange(event.target.value as SimulationScenarioType)
               }}
             >
-              <option value="direct_purchase">Compra directa</option>
-              <option value="msi">Compra MSI</option>
-              <option value="loan">Prestamo</option>
+              <option value="direct_purchase">{t('common.directPurchase')}</option>
+              <option value="msi">{t('common.interestFreePurchase')}</option>
+              <option value="loan">{t('common.loan')}</option>
             </select>
 
             {simulationForm.scenarioType !== 'loan' ? (
               <>
-                <label className="form-grid__field" htmlFor="simulationInstrument">Instrumento</label>
+                <label className="form-grid__field" htmlFor="simulationInstrument">{t('field.instrument')}</label>
                 <select
                   id="simulationInstrument"
                   className="form-grid__input"
@@ -138,7 +139,7 @@ export function SimulatorSection({
                     })
                   }}
                 >
-                  <option value={0}>Seleccionar instrumento</option>
+                  <option value={0}>{t('common.selectAnInstrument')}</option>
                   {simulationInstrumentOptions.map((instrument) => (
                     <option key={instrument.id} value={instrument.id}>{instrument.name}</option>
                   ))}
@@ -146,7 +147,7 @@ export function SimulatorSection({
               </>
             ) : null}
 
-            <label className="form-grid__field" htmlFor="simulationAmount">Monto</label>
+            <label className="form-grid__field" htmlFor="simulationAmount">{t('field.amount')}</label>
             <NumberInput
               id="simulationAmount"
               className="form-grid__input"
@@ -161,7 +162,7 @@ export function SimulatorSection({
 
             {simulationForm.scenarioType === 'msi' ? (
               <>
-                <label className="form-grid__field" htmlFor="simulationMsiMonths">Plazo MSI (meses, mínimo 2)</label>
+                <label className="form-grid__field" htmlFor="simulationMsiMonths">{t('creditCards.interestFreeTermMonthsAtLeast2')}</label>
                 <NumberInput
                   id="simulationMsiMonths"
                   className="form-grid__input"
@@ -177,7 +178,7 @@ export function SimulatorSection({
 
             {simulationForm.scenarioType === 'loan' ? (
               <>
-                <label className="form-grid__field" htmlFor="simulationLoanMonths">Plazo (meses)</label>
+                <label className="form-grid__field" htmlFor="simulationLoanMonths">{t('common.termMonths')}</label>
                 <NumberInput
                   id="simulationLoanMonths"
                   className="form-grid__input"
@@ -190,7 +191,7 @@ export function SimulatorSection({
                   }}
                 />
 
-                <label className="form-grid__field" htmlFor="simulationAnnualRate">Tasa anual (%)</label>
+                <label className="form-grid__field" htmlFor="simulationAnnualRate">{t('common.annualRate')}</label>
                 <NumberInput
                   id="simulationAnnualRate"
                   className="form-grid__input"
@@ -208,7 +209,7 @@ export function SimulatorSection({
 
             {simulationForm.scenarioType !== 'loan' ? (
               <>
-                <label className="form-grid__field" htmlFor="simulationCreditThreshold">Advertir utilización mayor a (%)</label>
+                <label className="form-grid__field" htmlFor="simulationCreditThreshold">{t('common.warnWhenUtilizationExceeds')}</label>
                 <NumberInput
                   id="simulationCreditThreshold"
                   className="form-grid__input"
@@ -224,7 +225,7 @@ export function SimulatorSection({
               </>
             ) : null}
 
-            <label className="form-grid__field" htmlFor="simulationDescription">Descripcion</label>
+            <label className="form-grid__field" htmlFor="simulationDescription">{t('common.description')}</label>
             <textarea
               id="simulationDescription"
               className="form-grid__input"
@@ -238,9 +239,9 @@ export function SimulatorSection({
                 <div className="form-grid__actions">
                   <ActionButton className="button button--primary" type="submit" disabled={!hasConfig || isSimulationsLoading}
                     icon="save"
-                    label="Guardar simulacion"
+                    label={t('common.saveSimulation')}
                   />
-                  <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset} icon="reset" label="Limpiar" />
+                  <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset} icon="reset" label={t('common.clear')} />
                 </div>
               </form>
             </FormModal>
@@ -248,31 +249,31 @@ export function SimulatorSection({
 
         <article className="mini-card">
           <header className="mini-card__header">
-            <h3 className="mini-card__title">Historial</h3>
+            <h3 className="mini-card__title">{t('common.history')}</h3>
           </header>
 
           <div className="table-wrap">
             <table className="table simulator-table">
               <thead>
                 <tr>
-                  <th>Nombre</th>
-                  <th>Escenario</th>
-                  <th>Monto</th>
-                  <th>Pago mensual</th>
-                  <th>Resultado</th>
-                  <th>Acciones</th>
+                  <th>{t('field.name')}</th>
+                  <th>{t('field.scenario')}</th>
+                  <th>{t('field.amount')}</th>
+                  <th>{t('common.monthlyPayment')}</th>
+                  <th>{t('common.result')}</th>
+                  <th>{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody>
                 {isSimulationsLoading ? (
                   <tr>
-                    <td colSpan={6}>Cargando simulaciones...</td>
+                    <td colSpan={6}>{t('common.loadingSimulations')}</td>
                   </tr>
                 ) : null}
 
                 {!isSimulationsLoading && simulations.length === 0 ? (
                   <tr>
-                    <td colSpan={6}>No hay simulaciones registradas.</td>
+                    <td colSpan={6}>{t('common.noSimulationsRecorded')}</td>
                   </tr>
                 ) : null}
 
@@ -289,30 +290,30 @@ export function SimulatorSection({
 
                     return (
                       <tr key={simulation.id}>
-                        <td data-label="Nombre">{simulation.name}</td>
-                        <td data-label="Escenario">
+                        <td data-label={t('field.name')}>{simulation.name}</td>
+                        <td data-label={t('field.scenario')}>
                           <div>
                             {getSimulationScenarioLabel(scenarioType)}
                             {scenarioType === 'msi' ? (
-                              <span className="simulator-table__term">{simulation.input.msiMonths === null ? 'Plazo no registrado' : `${simulation.input.msiMonths} meses`}</span>
+                              <span className="simulator-table__term">{simulation.input.msiMonths === null ? t('common.termNotRecorded') : formatMonthCount(simulation.input.msiMonths)}</span>
                             ) : null}
                           </div>
                         </td>
-                        <td data-label="Monto">{formatCurrency(result.amount ?? 0)}</td>
-                        <td data-label="Pago mensual">{formatCurrency(result.monthlyImpact ?? 0)}</td>
-                        <td data-label="Resultado">
+                        <td data-label={t('field.amount')}>{formatCurrency(result.amount ?? 0)}</td>
+                        <td data-label={t('common.monthlyPayment')}>{formatCurrency(result.monthlyImpact ?? 0)}</td>
+                        <td data-label={t('common.result')}>
                           <span className={`badge ${simulation.isFavorable && warnings.length === 0 ? 'badge--success' : 'badge--warning'}`}>
-                            {simulation.isFavorable ? (warnings.length > 0 ? 'Favorable con advertencias' : 'Favorable') : 'No favorable'}
+                            {simulation.isFavorable ? (warnings.length > 0 ? t('common.favorableWithWarnings') : t('common.favorable')) : t('common.unfavorable')}
                           </span>
                         </td>
-                        <td data-label="Acciones">
+                        <td data-label={t('common.actions')}>
                           <div className="table__actions">
                             <ActionButton iconOnly
                               className="button button--secondary"
                               type="button"
                               onClick={() => setDetailSimulationId(simulation.id)}
                               icon="eye"
-                              label={`Ver detalle de ${simulation.name}`}
+                              label={t('simulator.viewDetailsFor', { name: simulation.name })}
                             />
                             <ActionButton iconOnly
                               className="button button--secondary"
@@ -322,7 +323,7 @@ export function SimulatorSection({
                                 setIsFormOpen(true)
                               }}
                               icon="edit"
-                              label="Editar simulación"
+                              label={t('common.editSimulation')}
                             />
                             <ActionButton iconOnly
                               className="button button--danger"
@@ -331,7 +332,7 @@ export function SimulatorSection({
                                 onDelete(simulation.id)
                               }}
                               icon="trash"
-                              label="Eliminar"
+                              label={t('common.delete')}
                             />
                           </div>
                         </td>

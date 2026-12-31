@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useMemo, useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import { EMPTY_LOAN_FORM, EMPTY_LOAN_PAYMENT_REGISTER } from '../app/appHelpers'
@@ -46,7 +47,7 @@ export function useLoansController({ instruments }: UseLoansControllerParams) {
     const result = await apiClient.getLoans()
 
     if (!result.success) {
-      setLoanError(result.error ?? 'No se pudieron cargar los prestamos.')
+      setLoanError(result.error ?? t('feedback.loansCouldNotBeLoaded'))
       setIsLoansLoading(false)
       return
     }
@@ -62,7 +63,7 @@ export function useLoansController({ instruments }: UseLoansControllerParams) {
     const result = await apiClient.getLoanPayments(loanId)
 
     if (!result.success) {
-      setLoanError(result.error ?? 'No se pudo cargar la tabla de amortizacion.')
+      setLoanError(result.error ?? t('feedback.theAmortizationScheduleCouldNotBeLoaded'))
       setIsLoanPaymentsLoading(false)
       return
     }
@@ -118,22 +119,22 @@ export function useLoansController({ instruments }: UseLoansControllerParams) {
     setLoanMessage('')
 
     if (loanForm.originalAmount <= 0) {
-      setLoanError('Ingresa un monto original mayor a cero.')
+      setLoanError(t('feedback.enterAnOriginalAmountGreaterThanZero'))
       return
     }
 
     if (loanForm.totalInstallments < 1) {
-      setLoanError('Ingresa un total de cuotas valido.')
+      setLoanError(t('feedback.enterAValidNumberOfInstallments'))
       return
     }
 
     if (loanForm.paymentType === 'fixed' && (!loanForm.fixedPayment || loanForm.fixedPayment <= 0)) {
-      setLoanError('Ingresa un pago fijo valido.')
+      setLoanError(t('feedback.enterAValidFixedPayment'))
       return
     }
 
     if (loanForm.paymentType === 'variable' && (!loanForm.annualRate || loanForm.annualRate <= 0)) {
-      setLoanError('Ingresa una tasa anual valida para pago variable.')
+      setLoanError(t('feedback.enterAValidAnnualRateForVariablePayments'))
       return
     }
 
@@ -148,19 +149,19 @@ export function useLoansController({ instruments }: UseLoansControllerParams) {
     if (editingLoanId === null) {
       const created = await apiClient.createLoan(payload)
       if (!created.success) {
-        setLoanError(created.error ?? 'No se pudo crear el prestamo.')
+        setLoanError(created.error ?? t('feedback.theLoanCouldNotBeCreated'))
         return
       }
 
-      setLoanMessage('Prestamo creado correctamente.')
+      setLoanMessage(t('feedback.loanCreatedSuccessfully'))
     } else {
       const updated = await apiClient.updateLoan(editingLoanId, payload)
       if (!updated.success) {
-        setLoanError(updated.error ?? 'No se pudo actualizar el prestamo.')
+        setLoanError(updated.error ?? t('feedback.theLoanCouldNotBeUpdated'))
         return
       }
 
-      setLoanMessage('Prestamo actualizado correctamente.')
+      setLoanMessage(t('feedback.loanUpdatedSuccessfully'))
     }
 
     resetLoanEditor()
@@ -173,11 +174,11 @@ export function useLoansController({ instruments }: UseLoansControllerParams) {
 
     const deleted = await apiClient.deleteLoan(id)
     if (!deleted.success) {
-      setLoanError(deleted.error ?? 'No se pudo archivar el prestamo.')
+      setLoanError(deleted.error ?? t('feedback.theLoanCouldNotBeArchived'))
       return
     }
 
-    setLoanMessage('Préstamo archivado. Se conservan el saldo y las cuotas pendientes; para dejarlos en cero, usa Liquidar.')
+    setLoanMessage(t('feedback.loanArchivedTheBalanceAndOutstandingInstallmentsWere'))
     if (editingLoanId === id) {
       resetLoanEditor()
     }
@@ -198,11 +199,11 @@ export function useLoansController({ instruments }: UseLoansControllerParams) {
 
     const paid = await apiClient.payLoanInstallment(selectedLoanId, installmentNum, loanPaymentRegister)
     if (!paid.success) {
-      setLoanError(paid.error ?? 'No se pudo registrar el pago de la cuota.')
+      setLoanError(paid.error ?? t('feedback.theInstallmentPaymentCouldNotBeRecorded'))
       return
     }
 
-    setLoanMessage(`Cuota ${installmentNum} pagada correctamente.`)
+    setLoanMessage(t('feedback.installmentPaidSuccessfully', { installmentNum }))
     setLoanPaymentRegister(EMPTY_LOAN_PAYMENT_REGISTER)
     await loadLoans()
     await loadLoanPayments(selectedLoanId)
@@ -214,10 +215,10 @@ export function useLoansController({ instruments }: UseLoansControllerParams) {
     setLoanMessage('')
     const result = await apiClient.undoLoanInstallment(selectedLoanId, installmentNum)
     if (!result.success) {
-      setLoanError(result.error ?? 'No se pudo revertir el pago de la cuota.')
+      setLoanError(result.error ?? t('feedback.theInstallmentPaymentCouldNotBeReversed'))
       return
     }
-    setLoanMessage(`Pago de la cuota ${installmentNum} revertido correctamente.`)
+    setLoanMessage(t('feedback.paymentForInstallmentReversedSuccessfully', { installmentNum }))
     await loadLoans()
     await loadLoanPayments(selectedLoanId)
   }
@@ -231,13 +232,13 @@ export function useLoansController({ instruments }: UseLoansControllerParams) {
 
     const result = await apiClient.reconcileLoan(loanId, payload)
     if (!result.success) {
-      setLoanError(result.error ?? 'No se pudo conciliar el saldo pendiente.')
+      setLoanError(result.error ?? t('feedback.theOutstandingBalanceCouldNotBeReconciled'))
       return false
     }
 
     setLoanMessage(payload.actualBalance === 0
-      ? 'Préstamo liquidado: saldo en cero y sin cuotas pendientes. Se conservaron los pagos anteriores y el saldo de la cuenta vinculada.'
-      : 'Saldo pendiente conciliado y cuotas futuras recalculadas.')
+      ? t('feedback.loanSettledTheBalanceIsZeroAndThere')
+      : t('feedback.outstandingBalanceReconciledAndFutureInstallmentsRecalculated'))
     await loadLoans()
     if (selectedLoanId === loanId) {
       await loadLoanPayments(loanId)

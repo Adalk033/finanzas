@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import { DEFAULT_BUDGET_FILTERS, EMPTY_BUDGET_FORM } from '../app/appHelpers'
@@ -22,7 +23,7 @@ export function useBudgetsController() {
     setIsBudgetsLoading(false)
 
     if (!result.success) {
-      setBudgetError(result.error ?? 'No se pudieron cargar los presupuestos.')
+      setBudgetError(result.error ?? t('feedback.budgetsCouldNotBeLoaded'))
       return false
     }
 
@@ -61,7 +62,7 @@ export function useBudgetsController() {
     setBudgetMessage('')
 
     if (budgetForm.amount <= 0) {
-      setBudgetError('Ingresa un monto de presupuesto mayor a cero.')
+      setBudgetError(t('feedback.enterABudgetAmountGreaterThanZero'))
       return
     }
 
@@ -73,17 +74,17 @@ export function useBudgetsController() {
     if (editingBudgetId === null) {
       const created = await apiClient.createBudget(payload)
       if (!created.success) {
-        setBudgetError(created.error ?? 'No se pudo crear el presupuesto.')
+        setBudgetError(created.error ?? t('feedback.theBudgetCouldNotBeCreated'))
         return
       }
-      setBudgetMessage('Presupuesto creado correctamente.')
+      setBudgetMessage(t('feedback.budgetCreatedSuccessfully'))
     } else {
       const updated = await apiClient.updateBudget(editingBudgetId, payload)
       if (!updated.success) {
-        setBudgetError(updated.error ?? 'No se pudo actualizar el presupuesto.')
+        setBudgetError(updated.error ?? t('feedback.theBudgetCouldNotBeUpdated'))
         return
       }
-      setBudgetMessage('Presupuesto actualizado correctamente.')
+      setBudgetMessage(t('feedback.budgetUpdatedSuccessfully'))
     }
 
     resetBudgetEditor()
@@ -96,11 +97,11 @@ export function useBudgetsController() {
 
     const deleted = await apiClient.deleteBudget(budgetId)
     if (!deleted.success) {
-      setBudgetError(deleted.error ?? 'No se pudo eliminar el presupuesto.')
+      setBudgetError(deleted.error ?? t('feedback.theBudgetCouldNotBeDeleted'))
       return
     }
 
-    setBudgetMessage('Presupuesto eliminado correctamente.')
+    setBudgetMessage(t('feedback.budgetDeletedSuccessfully'))
     if (editingBudgetId === budgetId) {
       resetBudgetEditor()
     }

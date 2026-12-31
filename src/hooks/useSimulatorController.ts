@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useMemo, useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import { EMPTY_SIMULATION_FORM } from '../app/appHelpers'
@@ -39,7 +40,7 @@ export function useSimulatorController({ instruments }: UseSimulatorControllerPa
     const result = await apiClient.getSimulations()
 
     if (!result.success) {
-      setSimulationError(result.error ?? 'No se pudieron cargar las simulaciones.')
+      setSimulationError(result.error ?? t('feedback.simulationsCouldNotBeLoaded'))
       setIsSimulationsLoading(false)
       return
     }
@@ -64,7 +65,7 @@ export function useSimulatorController({ instruments }: UseSimulatorControllerPa
     setSimulationError('')
     setSimulationMessage(
       simulation.input.scenarioType === 'loan' && simulation.input.loanMonths === null
-        ? 'Esta simulación antigua no guardó el plazo ni la tasa. Captúralos para recalcular.'
+        ? t('feedback.thisEarlierSimulationDidNotSaveTheTerm')
         : '',
     )
   }
@@ -86,30 +87,30 @@ export function useSimulatorController({ instruments }: UseSimulatorControllerPa
     setSimulationMessage('')
 
     if (simulationForm.amount <= 0) {
-      setSimulationError('Ingresa un monto mayor a cero para simular.')
+      setSimulationError(t('feedback.enterAnAmountGreaterThanZeroToRun'))
       return false
     }
 
     if (simulationForm.scenarioType === 'msi') {
       if (!simulationForm.instrumentId) {
-        setSimulationError('Selecciona una tarjeta de credito para escenario MSI.')
+        setSimulationError(t('feedback.selectACreditCardForTheInterestFree'))
         return false
       }
 
       if (!Number.isSafeInteger(simulationForm.msiMonths) || (simulationForm.msiMonths ?? 0) < 2) {
-        setSimulationError('Ingresa un número entero de meses desde 2 para MSI.')
+        setSimulationError(t('feedback.enterAWholeNumberOfAtLeast2MonthsForInterestFreeInstallments'))
         return false
       }
     }
 
     if (simulationForm.scenarioType === 'loan') {
       if (!simulationForm.loanMonths || simulationForm.loanMonths < 1) {
-        setSimulationError('Ingresa un plazo de prestamo valido.')
+        setSimulationError(t('feedback.enterAValidLoanTerm'))
         return false
       }
 
       if (simulationForm.annualRate === null || simulationForm.annualRate < 0) {
-        setSimulationError('Ingresa una tasa anual valida para la simulacion de prestamo.')
+        setSimulationError(t('feedback.enterAValidAnnualRateForTheLoan'))
         return false
       }
     }
@@ -126,13 +127,13 @@ export function useSimulatorController({ instruments }: UseSimulatorControllerPa
       ? await apiClient.createSimulation(payload)
       : await apiClient.updateSimulation(editingSimulationId, payload)
     if (!created.success) {
-      setSimulationError(created.error ?? 'No se pudo guardar la simulacion.')
+      setSimulationError(created.error ?? t('feedback.theSimulationCouldNotBeSaved'))
       return false
     }
 
     const wasEditing = editingSimulationId !== null
     resetSimulationForm()
-    setSimulationMessage(wasEditing ? 'Simulación actualizada correctamente.' : 'Simulación creada correctamente.')
+    setSimulationMessage(wasEditing ? t('feedback.simulationUpdatedSuccessfully') : t('feedback.simulationCreatedSuccessfully'))
     await loadSimulations()
     return true
   }
@@ -143,12 +144,12 @@ export function useSimulatorController({ instruments }: UseSimulatorControllerPa
 
     const deleted = await apiClient.deleteSimulation(simulationId)
     if (!deleted.success) {
-      setSimulationError(deleted.error ?? 'No se pudo eliminar la simulacion.')
+      setSimulationError(deleted.error ?? t('feedback.theSimulationCouldNotBeDeleted'))
       return
     }
 
     if (editingSimulationId === simulationId) resetSimulationForm()
-    setSimulationMessage('Simulacion eliminada correctamente.')
+    setSimulationMessage(t('feedback.simulationDeletedSuccessfully'))
     await loadSimulations()
   }
 

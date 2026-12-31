@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { ActionButton } from './ActionButton'
 import './FilterChips.css'
 
@@ -16,7 +17,7 @@ export function FilterChips({ chips, disabled }: FilterChipsProps) {
   if (chips.length === 0) return null
 
   return (
-    <ul className="filter-chips" aria-label="Filtros activos">
+    <ul className="filter-chips" aria-label={t('common.activeFilters')}>
       {chips.map((chip) => (
         <li className="filter-chips__item" key={chip.key}>
           <span className="filter-chips__label">{chip.label}</span>
@@ -24,7 +25,7 @@ export function FilterChips({ chips, disabled }: FilterChipsProps) {
             className="filter-chips__remove"
             icon="close"
             iconOnly
-            label={`Quitar filtro: ${chip.label}`}
+            label={t('filterChips.removeFilter', { label: chip.label })}
             disabled={disabled}
             onClick={chip.onRemove}
           />

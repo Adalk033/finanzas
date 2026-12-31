@@ -1,3 +1,4 @@
+import { t } from './i18n/catalog'
 import { Suspense, lazy } from 'react'
 import './App.css'
 import { AppSidebar } from './components/AppSidebar'
@@ -52,7 +53,7 @@ export function App() {
   if (databaseController.isLoading) {
     return (
       <main className="settings-screen settings-screen--centered">
-        <p className="settings-screen__status">Abriendo base de datos local...</p>
+        <p className="settings-screen__status">{t('common.openingLocalDatabase')}</p>
       </main>
     )
   }
@@ -131,7 +132,7 @@ export function App() {
               }}
               onEdit={familyExpensesController.startFamilyExpenseEdit}
               onDelete={(id) => {
-                if (window.confirm('¿Eliminar este gasto familiar?')) {
+                if (window.confirm(t('common.deleteThisFamilyExpense'))) {
                   void familyExpensesController.handleFamilyExpenseDelete(id)
                 }
               }}
@@ -166,7 +167,7 @@ export function App() {
               }}
               onEdit={banksController.startBankEdit}
               onDelete={(bankId) => {
-                if (window.confirm('¿Archivar este banco y sus instrumentos?')) {
+                if (window.confirm(t('common.archiveThisBankAndItsInstruments'))) {
                   void banksController.handleBankDelete(bankId)
                 }
               }}
@@ -197,7 +198,7 @@ export function App() {
               }}
               onEdit={instrumentsController.startInstrumentEdit}
               onDelete={(instrumentId) => {
-                if (window.confirm('¿Archivar este instrumento? Sus movimientos se conservaran.')) {
+                if (window.confirm(t('app.archiveThisInstrumentItsTransactionsWillBeRetained'))) {
                   void instrumentsController.handleInstrumentDelete(instrumentId, banksController.banks)
                 }
               }}
@@ -233,13 +234,13 @@ export function App() {
               }}
               onEditCategory={categoriesController.startCategoryEdit}
               onDeleteCategory={(categoryId) => {
-                if (window.confirm('¿Archivar esta categoria?')) {
+                if (window.confirm(t('common.archiveThisCategory'))) {
                   void categoriesController.handleCategoryDelete(categoryId)
                 }
               }}
               onEditSubcategory={categoriesController.startSubcategoryEdit}
               onDeleteSubcategory={(subcategoryId) => {
-                if (window.confirm('¿Archivar esta subcategoria?')) {
+                if (window.confirm(t('common.archiveThisSubcategory'))) {
                   void categoriesController.handleSubcategoryDelete(subcategoryId)
                 }
               }}
@@ -282,13 +283,13 @@ export function App() {
               onTransactionSubmit={transactionsController.handleTransactionSubmit}
               onTransactionEdit={transactionsController.startTransactionEdit}
               onDuplicateTransactionToFamily={async (transaction) => {
-                const msiNote = transaction.isMsi ? ' En Familia se registrará el importe total, sin calendario MSI.' : ''
-                if (window.confirm(`¿Duplicar este gasto en Familia? El movimiento original y su impacto en el saldo se conservarán. La copia en Familia no afecta tus cuentas ni tarjetas.${msiNote}`)) {
+                const msiNote = transaction.isMsi ? t('app.copyInstallmentNote') : ''
+                if (window.confirm(t('app.confirmCopyToFamily', { msiNote }))) {
                   await transactionsController.handleDuplicateTransactionToFamily(transaction.id)
                 }
               }}
               onTransactionDelete={(transactionId) => {
-                if (window.confirm('¿Eliminar este movimiento y revertir su impacto en el saldo?')) {
+                if (window.confirm(t('app.deleteThisTransactionAndReverseItsEffectOn'))) {
                   void transactionsController.handleTransactionDelete(transactionId)
                 }
               }}
@@ -357,7 +358,7 @@ export function App() {
                 ])
               }}
               onDeletePayment={(transferId) => {
-                if (window.confirm('¿Eliminar este pago y restaurar los saldos y estados de cuenta?')) {
+                if (window.confirm(t('app.deleteThisPaymentAndRestoreBalancesAndStatements'))) {
                   void creditCardsController.handleTransferDelete(transferId)
                 }
               }}
@@ -414,7 +415,7 @@ export function App() {
               }}
               onEdit={creditCardsController.startTransferEdit}
               onDelete={(transferId) => {
-                if (window.confirm('¿Eliminar esta transferencia y revertir ambos saldos?')) {
+                if (window.confirm(t('app.deleteThisTransferAndReverseBothBalanceChanges'))) {
                   void creditCardsController.handleTransferDelete(transferId)
                 }
               }}
@@ -442,7 +443,7 @@ export function App() {
               }}
               onEdit={subscriptionsController.startSubscriptionEdit}
               onDelete={(subscriptionId) => {
-                if (window.confirm('¿Archivar esta suscripcion?')) {
+                if (window.confirm(t('common.archiveThisSubscription'))) {
                   void subscriptionsController.handleSubscriptionDelete(subscriptionId)
                 }
               }}
@@ -458,7 +459,7 @@ export function App() {
               onRecurringIncomeReset={recurringIncomesController.resetRecurringIncomeForm}
               onRecurringIncomeEdit={recurringIncomesController.startRecurringIncomeEdit}
               onRecurringIncomeDelete={(id) => {
-                if (window.confirm('¿Archivar este ingreso recurrente?')) {
+                if (window.confirm(t('common.archiveThisRecurringIncome'))) {
                   void recurringIncomesController.handleRecurringIncomeDelete(id)
                 }
               }}
@@ -493,12 +494,12 @@ export function App() {
               onSelectFixedExpense={fixedExpensesController.selectFixedExpense}
               onEditFixedExpense={fixedExpensesController.startFixedExpenseEdit}
               onDeleteFixedExpense={(fixedExpenseId) => {
-                if (window.confirm('¿Archivar este gasto fijo?')) {
+                if (window.confirm(t('common.archiveThisFixedExpense'))) {
                   void fixedExpensesController.handleFixedExpenseDelete(fixedExpenseId)
                 }
               }}
               onDeleteFixedExpensePayment={(fixedExpenseId, paymentId) => {
-                if (window.confirm('¿Eliminar este pago y revertir su movimiento asociado?')) {
+                if (window.confirm(t('app.deleteThisPaymentAndReverseItsAssociatedTransaction'))) {
                   void fixedExpensesController.handleFixedExpensePaymentDelete(fixedExpenseId, paymentId)
                 }
               }}
@@ -532,7 +533,7 @@ export function App() {
               }}
               onEditLoan={loansController.startLoanEdit}
               onDeleteLoan={(loanId) => {
-                if (window.confirm('¿Archivar este prestamo?')) {
+                if (window.confirm(t('common.archiveThisLoan'))) {
                   void loansController.handleLoanDelete(loanId)
                 }
               }}
@@ -540,7 +541,7 @@ export function App() {
                 void loansController.handlePayInstallment(installmentNum)
               }}
               onUndoInstallment={(installmentNum) => {
-                if (window.confirm('¿Revertir este pago y restaurar el saldo de la cuenta?')) {
+                if (window.confirm(t('app.reverseThisPaymentAndRestoreTheAccountBalance'))) {
                   void loansController.handleUndoInstallment(installmentNum)
                 }
               }}
@@ -565,7 +566,7 @@ export function App() {
               onApplyFilters={budgetsController.applyBudgetFilters}
               onEditBudget={budgetsController.startBudgetEdit}
               onDeleteBudget={(budgetId) => {
-                if (window.confirm('¿Eliminar este presupuesto?')) {
+                if (window.confirm(t('common.deleteThisBudget'))) {
                   void budgetsController.handleBudgetDelete(budgetId)
                 }
               }}
@@ -580,7 +581,7 @@ export function App() {
               onSavingsGoalReset={savingsGoalsController.resetSavingsGoalForm}
               onSavingsGoalEdit={savingsGoalsController.startSavingsGoalEdit}
               onSavingsGoalDelete={(id) => {
-                if (window.confirm('¿Archivar esta meta de ahorro?')) {
+                if (window.confirm(t('common.archiveThisSavingsGoal'))) {
                   void savingsGoalsController.handleSavingsGoalDelete(id)
                 }
               }}
@@ -606,7 +607,7 @@ export function App() {
                 void simulatorController.loadSimulations()
               }}
               onDelete={(simulationId) => {
-                if (window.confirm('¿Eliminar esta simulacion?')) {
+                if (window.confirm(t('common.deleteThisSimulation'))) {
                   void simulatorController.handleSimulationDelete(simulationId)
                 }
               }}
@@ -637,22 +638,22 @@ export function App() {
                 void remindersController.handleReminderDismiss(reminder)
               }}
               onDismissAll={() => {
-                if (window.confirm('¿Descartar todos los recordatorios activos?')) {
+                if (window.confirm(t('common.dismissAllActiveReminders'))) {
                   void remindersController.handleDismissAllReminders()
                 }
               }}
               onDeletePending={() => {
-                if (window.confirm('¿Vaciar todos los recordatorios pendientes? Los automáticos se descartarán para que no se generen de nuevo.')) {
+                if (window.confirm(t('app.clearAllPendingRemindersAutomaticRemindersWillBe'))) {
                   void remindersController.handleDeletePendingReminders()
                 }
               }}
               onDeleteDismissed={() => {
-                if (window.confirm('¿Eliminar todos los recordatorios descartados? Esta acción no se puede deshacer.')) {
+                if (window.confirm(t('app.deleteAllDismissedRemindersThisActionCannotBe'))) {
                   void remindersController.handleDeleteDismissedReminders()
                 }
               }}
               onDelete={(reminderId) => {
-                if (window.confirm('¿Eliminar este recordatorio?')) {
+                if (window.confirm(t('common.deleteThisReminder'))) {
                   void remindersController.handleReminderDelete(reminderId)
                 }
               }}

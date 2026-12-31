@@ -1,3 +1,4 @@
+import { t } from '../../i18n/catalog'
 import { ActionButton } from '../ActionButton'
 import { FormModal } from '../FormModal'
 import { useState, type SyntheticEvent } from 'react'
@@ -12,9 +13,9 @@ type InstrumentGroup = {
 }
 
 const instrumentTypeLabels: Record<InstrumentType, string> = {
-  credit_card: 'Tarjeta de crédito',
-  debit_card: 'Tarjeta de débito',
-  account: 'Cuenta bancaria',
+  credit_card: t('common.creditCard'),
+  debit_card: t('common.debitCard'),
+  account: t('common.bankAccount'),
 }
 
 type InstrumentsSectionProps = {
@@ -60,7 +61,7 @@ export function InstrumentsSection({
   const [reconciliationInstrument, setReconciliationInstrument] = useState<FinancialInstrument | null>(null)
   const [reconciliationBalance, setReconciliationBalance] = useState('')
   const [reconciliationDate, setReconciliationDate] = useState('')
-  const [reconciliationNotes, setReconciliationNotes] = useState('Conciliacion manual')
+  const [reconciliationNotes, setReconciliationNotes] = useState(t('common.manualReconciliation'))
   const isFormVisible = isFormOpen || editingInstrumentId !== null
   const accountOptions = groupedInstruments
     .flatMap((group) => group.instruments)
@@ -80,7 +81,7 @@ export function InstrumentsSection({
         : (instrument.currentAmount ?? 0),
     ))
     setReconciliationDate(today)
-    setReconciliationNotes('Conciliacion manual')
+    setReconciliationNotes(t('common.manualReconciliation'))
   }
 
   const submitReconciliation = async (event: SyntheticEvent<HTMLFormElement>): Promise<void> => {
@@ -101,8 +102,8 @@ export function InstrumentsSection({
   return (
     <section className="card">
       <header className="card__header">
-        <h2 className="card__title">Instrumentos Financieros</h2>
-        <p className="card__subtitle">Gestion de TDC, TDD y cuentas agrupadas por banco.</p>
+        <h2 className="card__title">{t('common.financialInstruments')}</h2>
+        <p className="card__subtitle">{t('instruments.manageCreditCardsDebitCardsAndAccountsBy')}</p>
       </header>
 
       <div className="section-toolbar">
@@ -115,16 +116,16 @@ export function InstrumentsSection({
           setIsFormOpen((value) => !value)
         }}
           icon={isFormVisible ? 'close' : 'plus'}
-          label={isFormVisible ? 'Ocultar formulario' : 'Nuevo instrumento'}
+          label={isFormVisible ? t('common.hideForm') : t('common.newInstrument')}
         />
         <div className="section-toolbar__spacer" />
-        <ActionButton iconOnly className="button button--secondary" type="button" disabled={!hasConfig} onClick={onReload} icon="refresh" label="Recargar" />
+        <ActionButton iconOnly className="button button--secondary" type="button" disabled={!hasConfig} onClick={onReload} icon="refresh" label={t('common.reload')} />
       </div>
 
       {isFormVisible ? (
-        <FormModal title={editingInstrumentId === null ? "Nuevo instrumento" : "Editar instrumento"} onClose={() => { onReset(); setIsFormOpen(false) }} error={instrumentError} message={instrumentMessage}>
+        <FormModal title={editingInstrumentId === null ? t('common.newInstrument') : t('common.editInstrument')} onClose={() => { onReset(); setIsFormOpen(false) }} error={instrumentError} message={instrumentMessage}>
           <form className="form-grid" onSubmit={onSubmit}>
-            <label className="form-grid__field" htmlFor="instrumentBank">Banco</label>
+            <label className="form-grid__field" htmlFor="instrumentBank">{t('field.bank')}</label>
             <select
               id="instrumentBank"
               className="form-grid__input"
@@ -132,13 +133,13 @@ export function InstrumentsSection({
               onChange={(event) => onInstrumentFormChange({ ...instrumentForm, bankId: Number(event.target.value) })}
               required
             >
-              <option value={0}>Selecciona banco</option>
+              <option value={0}>{t('common.selectABank')}</option>
               {banks.filter((bank) => bank.isActive).map((bank) => (
                 <option key={bank.id} value={bank.id}>{bank.name}</option>
               ))}
             </select>
 
-            <label className="form-grid__field" htmlFor="instrumentName">Nombre del instrumento</label>
+            <label className="form-grid__field" htmlFor="instrumentName">{t('common.instrumentName')}</label>
             <input
               id="instrumentName"
               className="form-grid__input"
@@ -149,19 +150,19 @@ export function InstrumentsSection({
               required
             />
 
-            <label className="form-grid__field" htmlFor="instrumentType">Tipo</label>
+            <label className="form-grid__field" htmlFor="instrumentType">{t('field.type')}</label>
             <select
               id="instrumentType"
               className="form-grid__input"
               value={instrumentForm.type}
               onChange={(event) => onTypeChange(event.target.value as InstrumentType)}
             >
-              <option value="credit_card">Tarjeta de credito</option>
-              <option value="debit_card">Tarjeta de debito</option>
-              <option value="account">Cuenta bancaria</option>
+              <option value="credit_card">{t('common.creditCard')}</option>
+              <option value="debit_card">{t('common.debitCard')}</option>
+              <option value="account">{t('common.bankAccount')}</option>
             </select>
 
-            <label className="form-grid__field" htmlFor="instrumentLastFour">Ultimos 4 digitos</label>
+            <label className="form-grid__field" htmlFor="instrumentLastFour">{t('common.last4Digits')}</label>
             <input
               id="instrumentLastFour"
               className="form-grid__input"
@@ -174,7 +175,7 @@ export function InstrumentsSection({
 
             {instrumentForm.type === 'credit_card' ? (
               <>
-                <label className="form-grid__field" htmlFor="creditLimit">Limite de credito</label>
+                <label className="form-grid__field" htmlFor="creditLimit">{t('common.creditLimit')}</label>
                 <NumberInput
                   id="creditLimit"
                   className="form-grid__input"
@@ -185,7 +186,7 @@ export function InstrumentsSection({
                   required
                 />
 
-                <label className="form-grid__field" htmlFor="currentBalance">Saldo actual</label>
+                <label className="form-grid__field" htmlFor="currentBalance">{t('field.currentBalance')}</label>
                 <NumberInput
                   id="currentBalance"
                   className="form-grid__input"
@@ -195,7 +196,7 @@ export function InstrumentsSection({
                   onValueChange={(currentBalance) => onInstrumentFormChange({ ...instrumentForm, currentBalance })}
                 />
 
-                <label className="form-grid__field" htmlFor="cutOffDay">Dia de corte</label>
+                <label className="form-grid__field" htmlFor="cutOffDay">{t('common.statementClosingDay')}</label>
                 <NumberInput
                   id="cutOffDay"
                   className="form-grid__input"
@@ -207,7 +208,7 @@ export function InstrumentsSection({
                   required
                 />
 
-                <label className="form-grid__field" htmlFor="paymentDueDay">Dia de pago</label>
+                <label className="form-grid__field" htmlFor="paymentDueDay">{t('common.paymentDay')}</label>
                 <NumberInput
                   id="paymentDueDay"
                   className="form-grid__input"
@@ -221,7 +222,7 @@ export function InstrumentsSection({
               </>
             ) : (
               <>
-                <label className="form-grid__field" htmlFor="currentAmount">Saldo actual</label>
+                <label className="form-grid__field" htmlFor="currentAmount">{t('field.currentBalance')}</label>
                 <NumberInput
                   id="currentAmount"
                   className="form-grid__input"
@@ -234,7 +235,7 @@ export function InstrumentsSection({
                 />
                 {instrumentForm.type === 'debit_card' ? (
                   <>
-                    <label className="form-grid__field" htmlFor="linkedAccount">Cuenta vinculada</label>
+                    <label className="form-grid__field" htmlFor="linkedAccount">{t('field.linkedAccount')}</label>
                     <select
                       id="linkedAccount"
                       className="form-grid__input"
@@ -244,7 +245,7 @@ export function InstrumentsSection({
                         linkedAccountId: event.target.value ? Number(event.target.value) : null,
                       })}
                     >
-                      <option value="">Saldo independiente</option>
+                      <option value="">{t('common.independentBalance')}</option>
                       {accountOptions.map((account) => (
                         <option key={account.id} value={account.id}>{account.name}</option>
                       ))}
@@ -254,35 +255,35 @@ export function InstrumentsSection({
               </>
             )}
 
-            <label className="form-grid__field" htmlFor="instrumentNotes">Notas</label>
+            <label className="form-grid__field" htmlFor="instrumentNotes">{t('field.notes')}</label>
             <input
               id="instrumentNotes"
               className="form-grid__input"
               type="text"
               value={instrumentForm.notes}
               onChange={(event) => onInstrumentFormChange({ ...instrumentForm, notes: event.target.value })}
-              placeholder="Cuenta principal"
+              placeholder={t('common.mainAccount')}
             />
 
             <div className="form-grid__actions">
               <ActionButton className="button button--primary" type="submit" disabled={!hasConfig || banks.length === 0}
                 icon="save"
-                label={editingInstrumentId === null ? 'Crear instrumento' : 'Guardar cambios'}
+                label={editingInstrumentId === null ? t('common.createInstrument') : t('common.saveChanges')}
               />
-              <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset} icon="reset" label="Limpiar" />
+              <ActionButton iconOnly className="button button--secondary" type="button" onClick={onReset} icon="reset" label={t('common.clear')} />
             </div>
           </form>
         </FormModal>
       ) : null}
 
       {reconciliationInstrument !== null ? (
-        <FormModal title="Conciliar saldo" onClose={() => setReconciliationInstrument(null)} error={instrumentError} message={instrumentMessage}>
+        <FormModal title={t('common.reconcileBalance')} onClose={() => setReconciliationInstrument(null)} error={instrumentError} message={instrumentMessage}>
           <header className="form-modal__intro">
-            <h3 className="card__title">Conciliar {reconciliationInstrument.name}</h3>
-            <p className="card__subtitle">Registra el saldo real para crear un ajuste que conserve el historial.</p>
+            <h3 className="card__title">{t('common.reconcile')}{' '}{reconciliationInstrument.name}</h3>
+            <p className="card__subtitle">{t('debitCards.enterTheActualBalanceToRecordAnAdjustment')}</p>
           </header>
           <form className="form-grid" onSubmit={(event) => { void submitReconciliation(event) }}>
-            <label className="form-grid__field" htmlFor="reconciliationBalance">Saldo real</label>
+            <label className="form-grid__field" htmlFor="reconciliationBalance">{t('field.actualBalance')}</label>
             <input
               id="reconciliationBalance"
               className="form-grid__input"
@@ -294,7 +295,7 @@ export function InstrumentsSection({
               required
             />
 
-            <label className="form-grid__field" htmlFor="reconciliationDate">Fecha de conciliacion</label>
+            <label className="form-grid__field" htmlFor="reconciliationDate">{t('common.reconciliationDate')}</label>
             <input
               id="reconciliationDate"
               className="form-grid__input"
@@ -304,7 +305,7 @@ export function InstrumentsSection({
               required
             />
 
-            <label className="form-grid__field" htmlFor="reconciliationNotes">Notas</label>
+            <label className="form-grid__field" htmlFor="reconciliationNotes">{t('field.notes')}</label>
             <input
               id="reconciliationNotes"
               className="form-grid__input"
@@ -315,10 +316,10 @@ export function InstrumentsSection({
             />
 
             <div className="form-grid__actions">
-              <ActionButton className="button button--primary" type="submit" icon="balance" label="Aplicar conciliacion" />
+              <ActionButton className="button button--primary" type="submit" icon="balance" label={t('common.applyReconciliation')} />
               <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => setReconciliationInstrument(null)}
                 icon="close"
-                label="Cancelar"
+                label={t('common.cancel')}
               />
             </div>
           </form>
@@ -329,50 +330,50 @@ export function InstrumentsSection({
       {instrumentMessage ? <p className="message message--success">{instrumentMessage}</p> : null}
 
       <div className="group-list">
-        {isInstrumentsLoading ? <p className="card__subtitle">Cargando instrumentos...</p> : null}
+        {isInstrumentsLoading ? <p className="card__subtitle">{t('common.loadingInstruments')}</p> : null}
         {!isInstrumentsLoading && groupedInstruments.length === 0 ? (
-          <p className="card__subtitle">No hay instrumentos registrados.</p>
+          <p className="card__subtitle">{t('common.noInstrumentsRecorded')}</p>
         ) : null}
 
         {!isInstrumentsLoading
           ? groupedInstruments.map((group) => (
             <article key={group.bank?.id ?? `bank-${group.instruments[0].bankId}`} className="group-card">
-              <h3 className="group-card__title">{group.bank?.name ?? 'Banco sin nombre'}</h3>
+              <h3 className="group-card__title">{group.bank?.name ?? t('common.unnamedBank')}</h3>
               <div className="table-wrap">
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>Instrumento</th>
-                      <th>Tipo</th>
-                      <th>Detalle</th>
-                      <th>Acciones</th>
+                      <th>{t('field.instrument')}</th>
+                      <th>{t('field.type')}</th>
+                      <th>{t('common.details')}</th>
+                      <th>{t('common.actions')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {group.instruments.map((instrument) => (
                       <tr key={instrument.id}>
-                        <td>{instrument.name}{instrument.isActive ? '' : ' · Archivado'}</td>
+                        <td>{instrument.name}{instrument.isActive ? '' : t('common.archived')}</td>
                         <td>{instrumentTypeLabels[instrument.type]}</td>
                         <td>
                           {instrument.type === 'credit_card'
-                            ? `Corte ${instrument.cutOffDay ?? '-'} / Pago ${instrument.paymentDueDay ?? '-'} / Limite ${formatCurrency(instrument.creditLimit)} / Saldo ${formatCurrency(instrument.currentBalance)}`
-                            : `Saldo ${formatCurrency(instrument.currentAmount)}${instrument.linkedAccountName ? ` / Vinculada a ${instrument.linkedAccountName}` : ''}`}
+                            ? t('instruments.closesDueLimitBalance', { p0: instrument.cutOffDay ?? '-', p1: instrument.paymentDueDay ?? '-', p2: formatCurrency(instrument.creditLimit), p3: formatCurrency(instrument.currentBalance) })
+                            : t('instruments.balanceAmount', { amount: formatCurrency(instrument.currentAmount) }) + (instrument.linkedAccountName ? t('instruments.linkedTo', { linkedAccountName: instrument.linkedAccountName }) : '')}
                         </td>
                         <td>
                           <div className="table__actions">
                             <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => onEdit(instrument)}
                               icon="edit"
-                              label="Editar"
+                              label={t('common.edit')}
                             />
                             {instrument.isActive ? (
                               <ActionButton iconOnly className="button button--secondary" type="button" onClick={() => startReconciliation(instrument)}
                                 icon="balance"
-                                label="Conciliar"
+                                label={t('common.reconcile')}
                               />
                             ) : null}
                             <ActionButton iconOnly className="button button--danger" type="button" onClick={() => onDelete(instrument.id)}
                               icon="archive"
-                              label="Archivar"
+                              label={t('common.archive')}
                             />
                           </div>
                         </td>

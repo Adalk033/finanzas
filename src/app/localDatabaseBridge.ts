@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import type { ApiResponse, DatabaseInfo } from '../types/config'
 
 export type LocalRequestPayload = {
@@ -29,7 +30,7 @@ type ElectronWindow = Window & {
 }
 
 export const MISSING_DATABASE_BRIDGE_MESSAGE =
-  'No se encontro la base de datos local. Abre la aplicacion de escritorio.'
+  t('feedback.localStorageIsUnavailableOpenTheDesktopApp')
 
 export function getLocalDatabaseBridge(): LocalDatabaseBridge | null {
   return (window as ElectronWindow).localDatabase ?? null

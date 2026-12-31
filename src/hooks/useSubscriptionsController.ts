@@ -1,3 +1,4 @@
+import { t } from '../i18n/catalog'
 import { useMemo, useState, type SyntheticEvent } from 'react'
 import { apiClient } from '../api/client'
 import { EMPTY_SUBSCRIPTION_FORM, toEditableSubscription } from '../app/appHelpers'
@@ -40,7 +41,7 @@ export function useSubscriptionsController({
     const result = await apiClient.getSubscriptions()
 
     if (!result.success) {
-      setSubscriptionError(result.error ?? 'No se pudieron cargar las suscripciones.')
+      setSubscriptionError(result.error ?? t('feedback.subscriptionsCouldNotBeLoaded'))
       setIsSubscriptionsLoading(false)
       return
     }
@@ -78,12 +79,12 @@ export function useSubscriptionsController({
     setSubscriptionMessage('')
 
     if (subscriptionForm.instrumentId < 1) {
-      setSubscriptionError('Selecciona un instrumento valido.')
+      setSubscriptionError(t('feedback.selectAValidInstrument'))
       return
     }
 
     if (subscriptionForm.amount <= 0) {
-      setSubscriptionError('Ingresa un monto mayor a cero.')
+      setSubscriptionError(t('feedback.enterAnAmountGreaterThanZero'))
       return
     }
 
@@ -97,17 +98,17 @@ export function useSubscriptionsController({
     if (editingSubscriptionId === null) {
       const created = await apiClient.createSubscription(payload)
       if (!created.success) {
-        setSubscriptionError(created.error ?? 'No se pudo crear la suscripcion.')
+        setSubscriptionError(created.error ?? t('feedback.theSubscriptionCouldNotBeCreated'))
         return
       }
-      setSubscriptionMessage('Suscripcion creada correctamente.')
+      setSubscriptionMessage(t('feedback.subscriptionCreatedSuccessfully'))
     } else {
       const updated = await apiClient.updateSubscription(editingSubscriptionId, payload)
       if (!updated.success) {
-        setSubscriptionError(updated.error ?? 'No se pudo actualizar la suscripcion.')
+        setSubscriptionError(updated.error ?? t('feedback.theSubscriptionCouldNotBeUpdated'))
         return
       }
-      setSubscriptionMessage('Suscripcion actualizada correctamente.')
+      setSubscriptionMessage(t('feedback.subscriptionUpdatedSuccessfully'))
     }
 
     resetSubscriptionEditor()
@@ -120,11 +121,11 @@ export function useSubscriptionsController({
 
     const deleted = await apiClient.deleteSubscription(subscriptionId)
     if (!deleted.success) {
-      setSubscriptionError(deleted.error ?? 'No se pudo eliminar la suscripcion.')
+      setSubscriptionError(deleted.error ?? t('feedback.theSubscriptionCouldNotBeDeleted'))
       return
     }
 
-    setSubscriptionMessage('Suscripcion eliminada correctamente.')
+    setSubscriptionMessage(t('feedback.subscriptionDeletedSuccessfully'))
     if (editingSubscriptionId === subscriptionId) {
       resetSubscriptionEditor()
     }
