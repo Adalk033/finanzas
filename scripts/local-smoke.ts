@@ -17,9 +17,11 @@ import {
   restoreLocalDb,
 } from '../electron/local-db.js'
 import {
+  createDailyMaintenanceCheck,
   exportTransactionsCsv,
   handleLocalRequest,
   importTransactionsCsv,
+  runLocalMaintenance,
 } from '../electron/local-service.js'
 
 const tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'finanzas-lit-'))
@@ -1858,12 +1860,158 @@ try {
     name: 'Banco posterior al respaldo',
     isActive: true,
   })
-  restoreLocalDb(backupPath)
+  const originalDb = getDatabase()
+  const invalidPath = path.join(tempDirectory, 'invalid.sqlite')
+  for (const change of [
+    "UPDATE app_metadata SET value = '9' WHERE key = 'schema_version'",
+    "UPDATE app_metadata SET value = 'invalid' WHERE key = 'schema_version'",
+    'UPDATE transactions SET instrument_id = 9999999',
+    'ALTER TABLE transactions DROP COLUMN msi_remaining',
+  ]) {
+    fs.copyFileSync(backupPath, invalidPath)
+    const invalid = new Database(invalidPath)
+    invalid.pragma('foreign_keys = OFF')
+    invalid.exec(change)
+    invalid.close()
+    assert.throws(() => restoreLocalDb(invalidPath))
+    assert.equal(getDatabase(), originalDb)
+    assert.deepEqual(request('/instruments'), balancesBeforeSidebarChange)
+  }
+  assert.throws(() => restoreLocalDb(databasePath))
+  assert.throws(() => restoreLocalDb(backupPath, () => { throw new Error('maintenance failed') }))
+  assert.equal(getDatabase(), originalDb)
+  assert.equal(fs.readdirSync(tempDirectory).some((file) => file.includes('.before-restore-')), false)
+  restoreLocalDb(backupPath, runLocalMaintenance)
+  assert.deepEqual(getDatabase().pragma('foreign_key_check'), [])
+  assert.deepEqual(request('/instruments'), balancesBeforeSidebarChange)
   assert.deepEqual(request<SidebarPreferences>('/sidebar/preferences'), sidebarBeforeBackup)
   const restoredBanks = request<Array<{ name: string }>>('/banks')
   assert.equal(restoredBanks.some((item) => item.name === 'Banco posterior al respaldo'), false)
+  const safetyName = fs.readdirSync(tempDirectory).find((file) => file.includes('.before-restore-'))
+  assert.ok(safetyName)
+  const safety = new Database(path.join(tempDirectory, safetyName), { readonly: true })
+  try {
+    assert.ok(safety.prepare('SELECT id FROM banks WHERE name = ?').get('Banco posterior al respaldo'))
+    assert.deepEqual(safety.pragma('foreign_key_check'), [])
+  } finally {
+    safety.close()
+  }
+
+  mock.timers.tick(1000)
+  const legacy = new Database(backupPath)
+  try {
+    legacy.pragma('journal_mode = WAL')
+    legacy.pragma('wal_autocheckpoint = 0')
+    legacy.exec(`
+      UPDATE app_metadata SET value = '7' WHERE key = 'schema_version';
+      ALTER TABLE transfers DROP COLUMN requested_statement_id;
+      INSERT INTO banks (name) VALUES ('Cambio en WAL');
+    `)
+    assert.ok(fs.statSync(`${backupPath}-wal`).size > 0)
+    restoreLocalDb(backupPath, runLocalMaintenance)
+    assert.ok(getDatabase().prepare('SELECT id FROM banks WHERE name = ?').get('Cambio en WAL'))
+    const version = "SELECT value FROM app_metadata WHERE key = 'schema_version'"
+    assert.equal(getDatabase().prepare(version).pluck().get(), '8')
+    assert.equal(legacy.prepare(version).pluck().get(), '7')
+    assert.deepEqual(request('/instruments'), balancesBeforeSidebarChange)
+  } finally {
+    legacy.close()
+  }
+  closeLocalDb()
+  initializeLocalDb(path.join(tempDirectory, 'integrity.sqlite'))
+  verifyMovementIntegrity()
 } finally {
   mock.timers.reset()
   closeLocalDb()
   fs.rmSync(tempDirectory, { recursive: true, force: true })
+}
+
+function verifyMovementIntegrity(): void {
+  const db = getDatabase()
+  const bank = request<{ id: number }>('/banks', 'POST', { name: 'Banco de prueba' })
+  const base = { bankId: bank.id, currencyId: 1, isActive: true }
+  const account = request<{ id: number }>('/instruments', 'POST', {
+    ...base, name: 'Cuenta', type: 'account', currentAmount: 1000,
+  })
+  const card = request<{ id: number }>('/instruments', 'POST', {
+    ...base, name: 'Crédito', type: 'credit_card', currentBalance: 0, creditLimit: 5000,
+    cutOffDay: 15, paymentDueDay: 5,
+  })
+  const balance = () => db.prepare('SELECT current_amount_cents FROM financial_instruments WHERE id = ?')
+    .pluck().get(account.id)
+  const debt = () => db.prepare('SELECT current_balance_cents FROM financial_instruments WHERE id = ?')
+    .pluck().get(card.id)
+  const csv = [
+    'date,type,amount,instrument_id,description,notes,affects_balance',
+    `2026-07-18,expense,30,${account.id},Café,Personal,1`,
+    `2026-07-18,expense,30,${account.id},Café,Personal,1`,
+    `2026-07-18,expense,30,${account.id},Café,Trabajo,1`,
+    `2026-07-18,expense,30,${account.id},Café,Trabajo,0`,
+  ].join('\n')
+  assert.deepEqual(importTransactionsCsv(csv), { imported: 4, skipped: 0 })
+  assert.equal(balance(), 91000)
+  assert.deepEqual(importTransactionsCsv(csv), { imported: 0, skipped: 4 })
+  assert.deepEqual(importTransactionsCsv(csv + '\n' + csv.split('\n')[1]), { imported: 1, skipped: 4 })
+  assert.equal(balance(), 88000)
+
+  const purchase = request<{ id: number }>('/transactions', 'POST', {
+    instrumentId: card.id, currencyId: 1, type: 'expense', amount: 123.45,
+    transactionDate: '2026-06-20', description: 'Compra, "especial"', isMsi: true, msiMonths: 5,
+  })
+  const exported = exportTransactionsCsv()
+  request(`/transactions/${purchase.id}`, 'DELETE')
+  assert.equal(debt(), 0)
+  assert.equal(importTransactionsCsv(exported).imported, 1)
+  assert.equal(debt(), 12345)
+  assert.deepEqual(db.prepare(`
+    SELECT msi_months, msi_monthly_amount_cents, msi_start_date, msi_remaining
+    FROM transactions WHERE instrument_id = ? AND is_msi = 1
+  `).get(card.id), {
+    msi_months: 5, msi_monthly_amount_cents: 2469, msi_start_date: '2026-07-15', msi_remaining: 4,
+  })
+  assert.equal(importTransactionsCsv(exported).imported, 0)
+  assert.equal(debt(), 12345)
+  for (const invalid of [`${account.id},1,5`, `${card.id},1,1`, `${card.id},0,3`, `${card.id},2,4`]) {
+    assert.throws(() => importTransactionsCsv([
+      'date,type,amount,instrument_id,is_msi,msi_months',
+      `2026-07-18,income,10,${account.id},0,`,
+      `2026-07-18,expense,100,${invalid}`,
+    ].join('\n')))
+    assert.equal(balance(), 88000)
+    assert.equal(debt(), 12345)
+  }
+
+  const common = { instrumentId: account.id, currencyId: 1, isActive: true }
+  request('/subscriptions', 'POST', {
+    ...common, name: 'Servicio', amount: 20, billingCycle: 'monthly', billingDay: 19, nextBilling: '2026-07-19',
+  })
+  request('/recurring-incomes', 'POST', {
+    ...common, name: 'Ingreso', amount: 50, frequency: 'monthly', paymentDay: 19, nextPayment: '2026-07-19',
+  })
+  const checkDay = createDailyMaintenanceCheck()
+  assert.equal(checkDay(), true)
+  assert.equal(checkDay(), false)
+  assert.equal(balance(), 88000)
+  mock.timers.tick(86_400_000)
+  db.exec(`
+    CREATE TEMP TRIGGER fail_income BEFORE INSERT ON transactions
+    WHEN NEW.source_type = 'recurring_income'
+    BEGIN SELECT RAISE(ABORT, 'internal error'); END;
+  `)
+  const expense = { ...common, transactionDate: '2026-07-19', type: 'expense', amount: 10, description: 'Único' }
+  assert.doesNotMatch(requestFailure('/transactions', 'POST', expense), /internal error/)
+  assert.equal(balance(), 88000)
+  assert.throws(checkDay)
+  assert.equal(balance(), 88000)
+  assert.equal(db.prepare('SELECT next_billing FROM subscriptions').pluck().get(), '2026-07-19')
+  db.exec('DROP TRIGGER fail_income')
+  assert.equal(checkDay(), true)
+  assert.equal(balance(), 91000)
+  assert.equal(checkDay(), false)
+  request('/transactions', 'POST', expense)
+  assert.equal(balance(), 90000)
+  assert.equal(db.prepare("SELECT COUNT(*) FROM transactions WHERE description = 'Único'").pluck().get(), 1)
+  assert.equal(db.prepare('SELECT next_billing FROM subscriptions').pluck().get(), '2026-08-19')
+  assert.equal(db.prepare('SELECT next_payment FROM recurring_incomes').pluck().get(), '2026-08-19')
+  assert.equal(db.prepare("SELECT is_dismissed FROM reminders WHERE reference_type = 'subscription'").pluck().get(), 1)
 }

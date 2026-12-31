@@ -5,6 +5,7 @@ import path from 'node:path'
 let database: Database.Database | null = null
 let databasePath = ''
 
+const SCHEMA_VERSION = 8
 const SCHEMA = `
   PRAGMA foreign_keys = ON;
 
@@ -343,10 +344,7 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_recurring_incomes_due ON recurring_incomes(is_active, next_payment);
 `
 
-function hasColumn(table: string, column: string): boolean {
-  if (!database) {
-    return false
-  }
+function hasColumn(db: Database.Database, table: string, column: string): boolean {
   const allowedTables = new Set([
     'banks',
     'categories',
@@ -363,44 +361,34 @@ function hasColumn(table: string, column: string): boolean {
   if (!allowedTables.has(table)) {
     throw new Error('Tabla de migracion no permitida.')
   }
-  const columns = database.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>
   return columns.some((item) => item.name === column)
 }
 
-function removeDeprecatedBankColumns(): void {
-  if (!database) {
-    return
-  }
-  const db = database
-
+function removeDeprecatedBankColumns(db: Database.Database): void {
   db.transaction(() => {
-    if (hasColumn('banks', 'color')) {
+    if (hasColumn(db, 'banks', 'color')) {
       db.exec('ALTER TABLE banks DROP COLUMN color')
     }
-    if (hasColumn('banks', 'icon_name')) {
+    if (hasColumn(db, 'banks', 'icon_name')) {
       db.exec('ALTER TABLE banks DROP COLUMN icon_name')
     }
   })()
 }
 
-function removeDeprecatedCategoryColumns(): void {
-  if (!database) {
-    return
-  }
-  const db = database
-
+function removeDeprecatedCategoryColumns(db: Database.Database): void {
   db.transaction(() => {
-    if (hasColumn('categories', 'color')) {
+    if (hasColumn(db, 'categories', 'color')) {
       db.exec('ALTER TABLE categories DROP COLUMN color')
     }
-    if (hasColumn('categories', 'icon_name')) {
+    if (hasColumn(db, 'categories', 'icon_name')) {
       db.exec('ALTER TABLE categories DROP COLUMN icon_name')
     }
   })()
 }
 
-function addColumn(table: string, definition: string, column: string): void {
-  if (!database || hasColumn(table, column)) {
+function addColumn(db: Database.Database, table: string, definition: string, column: string): void {
+  if (hasColumn(db, table, column)) {
     return
   }
   const allowedDefinitions = new Map<string, Set<string>>([
@@ -440,23 +428,19 @@ function addColumn(table: string, definition: string, column: string): void {
   if (!allowedDefinitions.get(table)?.has(definition)) {
     throw new Error('Definicion de migracion no permitida.')
   }
-  database.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`)
+  db.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`)
 }
 
-function allowMultipleFixedExpensePaymentsPerPeriod(): void {
-  if (!database) {
-    return
-  }
-
-  const table = database.prepare(`
+function allowMultipleFixedExpensePaymentsPerPeriod(db: Database.Database): void {
+  const table = db.prepare(`
     SELECT sql FROM sqlite_master
     WHERE type = 'table' AND name = 'fixed_expense_payments'
   `).get() as { sql: string } | undefined
 
   if (table?.sql?.match(/UNIQUE\s*\(\s*fixed_expense_id\s*,\s*period_month\s*,\s*period_year\s*\)/i)) {
-    database.transaction(() => {
-      database?.exec(`ALTER TABLE fixed_expense_payments RENAME TO fixed_expense_payments_legacy`)
-      database?.exec(`
+    db.transaction(() => {
+      db.exec(`ALTER TABLE fixed_expense_payments RENAME TO fixed_expense_payments_legacy`)
+      db.exec(`
         CREATE TABLE fixed_expense_payments (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           fixed_expense_id INTEGER NOT NULL REFERENCES fixed_expenses(id) ON DELETE CASCADE,
@@ -483,79 +467,91 @@ function allowMultipleFixedExpensePaymentsPerPeriod(): void {
     })()
   }
 
-  database.exec(`
+  db.exec(`
     CREATE INDEX IF NOT EXISTS idx_fixed_expense_payments_period
       ON fixed_expense_payments(fixed_expense_id, period_year, period_month, is_paid);
   `)
 }
 
-function migrateSchema(): void {
-  removeDeprecatedBankColumns()
-  removeDeprecatedCategoryColumns()
+function migrateSchema(db: Database.Database): void {
+  removeDeprecatedBankColumns(db)
+  removeDeprecatedCategoryColumns(db)
   addColumn(
+    db,
     'financial_instruments',
     'linked_account_id INTEGER REFERENCES financial_instruments(id)',
     'linked_account_id',
   )
   addColumn(
+    db,
     'transactions',
     'affects_balance INTEGER NOT NULL DEFAULT 1 CHECK (affects_balance IN (0, 1))',
     'affects_balance',
   )
-  addColumn('transactions', 'source_type TEXT', 'source_type')
-  addColumn('transactions', 'source_id INTEGER', 'source_id')
+  addColumn(db, 'transactions', 'source_type TEXT', 'source_type')
+  addColumn(db, 'transactions', 'source_id INTEGER', 'source_id')
   addColumn(
+    db,
     'loan_payments',
     'transaction_id INTEGER REFERENCES transactions(id)',
     'transaction_id',
   )
   addColumn(
+    db,
     'fixed_expense_payments',
     'transaction_id INTEGER REFERENCES transactions(id)',
     'transaction_id',
   )
-  allowMultipleFixedExpensePaymentsPerPeriod()
+  allowMultipleFixedExpensePaymentsPerPeriod(db)
   addColumn(
+    db,
     'recurring_incomes',
     'second_payment_day INTEGER CHECK (second_payment_day IS NULL OR second_payment_day BETWEEN 1 AND 31)',
     'second_payment_day',
   )
   addColumn(
+    db,
     'loans',
     "payment_frequency TEXT NOT NULL DEFAULT 'monthly' CHECK (payment_frequency IN ('weekly', 'biweekly', 'monthly'))",
     'payment_frequency',
   )
   addColumn(
+    db,
     'loans',
     'second_payment_day INTEGER CHECK (second_payment_day IS NULL OR second_payment_day BETWEEN 1 AND 31)',
     'second_payment_day',
   )
   addColumn(
+    db,
     'loans',
     'affects_instrument_balance INTEGER NOT NULL DEFAULT 1 CHECK (affects_instrument_balance IN (0, 1))',
     'affects_instrument_balance',
   )
   addColumn(
+    db,
     'loan_payments',
     'affects_instrument_balance INTEGER NOT NULL DEFAULT 1 CHECK (affects_instrument_balance IN (0, 1))',
     'affects_instrument_balance',
   )
   addColumn(
+    db,
     'reminders',
     'is_automatic INTEGER NOT NULL DEFAULT 0 CHECK (is_automatic IN (0, 1))',
     'is_automatic',
   )
   addColumn(
+    db,
     'credit_card_statements',
     'reconciliation_applied_cents INTEGER NOT NULL DEFAULT 0 CHECK (reconciliation_applied_cents >= 0)',
     'reconciliation_applied_cents',
   )
   addColumn(
+    db,
     'transfers',
     'requested_statement_id INTEGER REFERENCES credit_card_statements(id) ON DELETE SET NULL',
     'requested_statement_id',
   )
-  database?.exec(`
+  db.exec(`
     CREATE INDEX IF NOT EXISTS idx_instruments_linked_account
       ON financial_instruments(linked_account_id);
     CREATE INDEX IF NOT EXISTS idx_statement_allocations_statement
@@ -571,27 +567,37 @@ function migrateSchema(): void {
   `)
 }
 
-export function initializeLocalDb(dbPath: string): void {
-  databasePath = dbPath
-  database = new Database(dbPath)
-  database.pragma('journal_mode = WAL')
-  database.pragma('foreign_keys = ON')
-  database.pragma('busy_timeout = 5000')
-  database.pragma('synchronous = NORMAL')
-  database.exec(SCHEMA)
-  migrateSchema()
+function prepareDatabase(db: Database.Database): void {
+  db.pragma('journal_mode = WAL')
+  db.pragma('foreign_keys = ON')
+  db.pragma('busy_timeout = 5000')
+  db.pragma('synchronous = NORMAL')
+  db.exec(SCHEMA)
+  migrateSchema(db)
 
-  database.prepare(`
+  db.prepare(`
     INSERT INTO currencies (id, code, name, symbol, is_default)
     VALUES (1, 'MXN', 'Peso Mexicano', '$', 1)
     ON CONFLICT(id) DO NOTHING
   `).run()
 
-  database.prepare(`
+  db.prepare(`
     INSERT INTO app_metadata (key, value)
-    VALUES ('schema_version', '8')
+    VALUES ('schema_version', ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
-  `).run()
+  `).run(String(SCHEMA_VERSION))
+}
+
+export function initializeLocalDb(dbPath: string): void {
+  const db = new Database(dbPath)
+  try {
+    prepareDatabase(db)
+    databasePath = dbPath
+    database = db
+  } catch (error) {
+    db.close()
+    throw error
+  }
 }
 
 export function getDatabase(): Database.Database {
@@ -622,39 +628,116 @@ export async function backupLocalDb(destinationPath: string): Promise<void> {
   fs.chmodSync(destinationPath, 0o600)
 }
 
-export function restoreLocalDb(sourcePath: string): void {
-  if (!databasePath || !fs.existsSync(sourcePath)) {
-    throw new Error('El respaldo seleccionado no existe.')
+function checkIntegrity(db: Database.Database): void {
+  if (db.pragma('integrity_check', { simple: true }) !== 'ok' ||
+      db.prepare('PRAGMA foreign_key_check').get()) {
+    throw new Error('Respaldo inconsistente.')
   }
+}
+
+function schemaFields(db: Database.Database): Set<string> {
+  const fields = db.prepare(`
+    SELECT t.name AS entity, c.name AS field, c.type AS definition, c.pk AS key
+    FROM sqlite_schema t, pragma_table_info(t.name) c
+    WHERE t.type = 'table' AND t.name NOT LIKE 'sqlite_%'
+    UNION ALL
+    SELECT t.name, f."from", f."table", f."to"
+    FROM sqlite_schema t, pragma_foreign_key_list(t.name) f
+    WHERE t.type = 'table'
+  `).all()
+  return new Set(fields.map((field) => JSON.stringify(field)))
+}
+
+function checkSchema(db: Database.Database, required: Set<string>): void {
+  const fields = schemaFields(db)
+  for (const field of required) {
+    if (!fields.has(field)) throw new Error('Estructura de respaldo incompatible.')
+  }
+}
+
+function stageBackup(sourcePath: string, stagedPath: string, maintain?: (db: Database.Database) => void): void {
+  const reference = new Database(':memory:')
+  let required: Set<string>
+  try {
+    reference.exec(SCHEMA)
+    required = schemaFields(reference)
+  } finally {
+    reference.close()
+  }
+
   const candidate = new Database(sourcePath, { readonly: true, fileMustExist: true })
   try {
-    const integrity = candidate.pragma('integrity_check', { simple: true })
-    const metadata = candidate.prepare(`
-      SELECT value FROM app_metadata WHERE key = 'schema_version'
-    `).get() as { value: string } | undefined
-    if (integrity !== 'ok' || !metadata) {
-      throw new Error('El archivo no es un respaldo valido de Finanzas Lit.')
+    candidate.pragma('foreign_keys = ON')
+    candidate.pragma('trusted_schema = OFF')
+    const version = candidate.prepare("SELECT value FROM app_metadata WHERE key = 'schema_version'").pluck().get()
+    if (typeof version !== 'string' || !/^[1-9]\d*$/.test(version) || Number(version) > SCHEMA_VERSION ||
+        candidate.prepare("SELECT 1 FROM sqlite_schema WHERE type IN ('trigger', 'view')").get()) {
+      throw new Error('Respaldo incompatible.')
     }
+    checkIntegrity(candidate)
+    if (Number(version) === SCHEMA_VERSION) {
+      checkSchema(candidate, required)
+    } else {
+      const tables = new Set(candidate.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").pluck().all())
+      if (['currencies', 'banks', 'financial_instruments', 'transactions', 'categories', 'subcategories']
+        .some((table) => !tables.has(table))) throw new Error('Respaldo incompleto.')
+    }
+    // Include committed WAL frames without modifying the selected backup.
+    candidate.prepare('VACUUM INTO ?').run(stagedPath)
   } finally {
     candidate.close()
   }
+
+  const staged = new Database(stagedPath, { fileMustExist: true })
+  try {
+    prepareDatabase(staged)
+    checkSchema(staged, required)
+    maintain?.(staged)
+    checkIntegrity(staged)
+  } finally {
+    staged.close()
+  }
+}
+
+export function restoreLocalDb(sourcePath: string, maintain?: (db: Database.Database) => void): void {
+  const active = getDatabase()
   const targetPath = databasePath
-  if (fs.realpathSync.native(sourcePath) === fs.realpathSync.native(targetPath)) {
+  const source = fs.statSync(sourcePath)
+  const target = fs.statSync(targetPath)
+  if (!source.isFile() || (source.dev === target.dev && source.ino === target.ino)) {
     throw new Error('Selecciona un respaldo distinto de la base activa.')
   }
-  const safetyPath = `${targetPath}.before-restore-${new Date().toISOString().replaceAll(':', '-')}`
-  closeLocalDb()
-  fs.copyFileSync(targetPath, safetyPath)
-  fs.chmodSync(safetyPath, 0o600)
+
+  const directory = fs.mkdtempSync(`${targetPath}.restore-`)
+  const stagedPath = path.join(directory, 'staged.sqlite')
   try {
-    fs.copyFileSync(sourcePath, targetPath)
-    fs.chmodSync(targetPath, 0o600)
-    initializeLocalDb(targetPath)
-  } catch {
+    stageBackup(sourcePath, stagedPath, maintain)
+    fs.chmodSync(stagedPath, 0o600)
+    const checkpoint = active.pragma('wal_checkpoint(TRUNCATE)') as Array<{ busy: number }>
+    if (checkpoint[0]?.busy !== 0) throw new Error('Base de datos en uso.')
+    const safetyPath = `${targetPath}.before-restore-${new Date().toISOString().replaceAll(':', '-')}`
+    fs.copyFileSync(targetPath, safetyPath, fs.constants.COPYFILE_EXCL)
+    fs.chmodSync(safetyPath, 0o600)
     closeLocalDb()
-    fs.copyFileSync(safetyPath, targetPath)
-    fs.chmodSync(targetPath, 0o600)
-    initializeLocalDb(targetPath)
-    throw new Error('No se pudo restaurar el respaldo seleccionado.')
+    let replaced = false
+    try {
+      fs.renameSync(stagedPath, targetPath)
+      replaced = true
+      initializeLocalDb(targetPath)
+    } catch (error) {
+      if (replaced) {
+        fs.copyFileSync(safetyPath, stagedPath)
+        fs.renameSync(stagedPath, targetPath)
+      }
+      initializeLocalDb(targetPath)
+      throw error
+    }
+  } finally {
+    try {
+      fs.rmSync(directory, { recursive: true, force: true })
+    } catch {
+      // Cleanup cannot change the result of an already completed restore.
+      console.error('No se pudo limpiar el directorio temporal de restauración.')
+    }
   }
 }

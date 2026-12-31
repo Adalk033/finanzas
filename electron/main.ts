@@ -4,7 +4,7 @@ import { loadLanguage, saveLanguage } from './language-preference.js'
 import path from 'node:path'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, dialog, ipcMain, Notification, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Notification, powerMonitor, type IpcMainInvokeEvent } from 'electron'
 import { IPC_CHANNELS } from './ipc-channels.js'
 import {
   backupLocalDb,
@@ -13,6 +13,7 @@ import {
   restoreLocalDb,
 } from './local-db.js'
 import {
+  createDailyMaintenanceCheck,
   getLocalDatabaseInfo,
   exportTransactionsCsv,
   getDueReminderNotifications,
@@ -25,6 +26,9 @@ import {
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const shownNotificationIds = new Set<number>()
+const checkDailyMaintenance = createDailyMaintenanceCheck()
+let notificationErrorShown = false
+let maintenanceErrorShown = false
 
 function resolvePreloadPath(): string {
   const candidates = [
@@ -90,7 +94,6 @@ function showDueNotifications(): void {
   if (!Notification.isSupported()) return
   for (const reminder of getDueReminderNotifications()) {
     if (shownNotificationIds.has(reminder.id)) continue
-    shownNotificationIds.add(reminder.id)
     const notification = new Notification({
       title: reminder.title,
       body: reminder.body || t('desktop.youHaveAPendingFinancialReminder'),
@@ -102,7 +105,37 @@ function showDueNotifications(): void {
       mainWindow?.focus()
     })
     notification.show()
+    shownNotificationIds.add(reminder.id)
   }
+}
+
+function notifyAfterCommit(): void {
+  try {
+    showDueNotifications()
+    notificationErrorShown = false
+  } catch {
+    if (!notificationErrorShown) {
+      notificationErrorShown = true
+      dialog.showErrorBox('Finanzas Lit', t('desktop.notificationsFailed'))
+    }
+  }
+}
+
+function updateDueItems(): void {
+  try {
+    if (!checkDailyMaintenance()) return
+    maintenanceErrorShown = false
+  } catch {
+    if (!maintenanceErrorShown) {
+      maintenanceErrorShown = true
+      dialog.showErrorBox('Finanzas Lit', t('desktop.dailyMaintenanceFailed'))
+    }
+    return
+  }
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(IPC_CHANNELS.DAILY_MAINTENANCE_COMPLETED)
+  }
+  notifyAfterCommit()
 }
 
 function removeObsoleteConnectionDatabase(userDataPath: string): void {
@@ -153,7 +186,7 @@ function registerIpcHandlers(): void {
     (event, payload: LocalRequestPayload) => {
       assertTrustedIpcEvent(event)
       const response = handleLocalRequest(payload)
-      showDueNotifications()
+      if (response.success) notifyAfterCommit()
       return response
     },
   )
@@ -185,8 +218,9 @@ function registerIpcHandlers(): void {
     })
     if (result.canceled || !result.filePaths[0]) return { success: true, canceled: true }
     try {
-      restoreLocalDb(result.filePaths[0])
-      runLocalMaintenance()
+      restoreLocalDb(result.filePaths[0], runLocalMaintenance)
+      shownNotificationIds.clear()
+      notifyAfterCommit()
       return { success: true }
     } catch {
       return { success: false, error: t('desktop.theBackupIsInvalidOrCouldNotBe') }
@@ -256,10 +290,17 @@ async function startApp(): Promise<void> {
     : path.join(app.getAppPath(), 'finanzas.dev.sqlite')
   initializeLocalDb(dbPath)
   protectDatabaseFiles(dbPath)
-  runLocalMaintenance()
+  checkDailyMaintenance()
   registerIpcHandlers()
   createMainWindow()
-  showDueNotifications()
+  notifyAfterCommit()
+  const timer = setInterval(updateDueItems, 60_000)
+  powerMonitor.on('resume', updateDueItems)
+  app.once('before-quit', () => {
+    clearInterval(timer)
+    powerMonitor.off('resume', updateDueItems)
+    closeLocalDb()
+  })
 
   app.on('second-instance', () => {
     const mainWindow = BrowserWindow.getAllWindows()[0]
@@ -279,16 +320,13 @@ async function startApp(): Promise<void> {
 }
 
 void startApp().catch(() => {
+  closeLocalDb()
   console.error('No se pudo inicializar el almacenamiento local de Finanzas Lit.')
   dialog.showErrorBox(
     t('desktop.finanzasLitCouldNotStart'),
     t('desktop.localStorageCouldNotBeInitialized'),
   )
   app.quit()
-})
-
-app.on('before-quit', () => {
-  closeLocalDb()
 })
 
 app.on('window-all-closed', () => {

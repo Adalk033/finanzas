@@ -18,7 +18,7 @@ information.
 - Management of banks, accounts, debit cards and credit cards, with
   reconciliations and relationships between instruments.
 - Transfers between instruments, account statements and card payments.
-- Interest-free installment purchases (MSI) in 3, 6, 9, 12, 18 or 24 months.
+- Interest-free installment purchases (MSI) on credit cards for any whole term of at least two months within the safe integer range.
 - Loans with amortization, capital and interest payments and the ability to
   reverse payments.
 - Family view to consult and record expenses by month.
@@ -93,6 +93,11 @@ The application keeps an auditable history:
 - Debit cards can be linked to an account so money is not duplicated;
 - Subscriptions and recurring income generate movements with an identifiable origin.
 
+While the app is open, it checks for a change of local date every minute and
+when the computer wakes up. Scheduled charges, income, card statements and
+reminders update together. If a write triggers scheduled operations and any
+of them fails, SQLite rolls back the entire write.
+
 The Home charts include reconciliations as income or expense depending on the
 recorded movement, also in monthly savings and spending by category. Credit card
 adjustments affect the recognized result; the cash flow only considers account
@@ -114,7 +119,16 @@ From Settings you can:
 - export movements to CSV;
 - import the same CSV format with duplicate detection.
 
-The schema uses compatible migrations and currently reports version `2`.
+Restoration checks schema compatibility, database integrity and foreign keys
+before replacing the active database. Older compatible backups are migrated
+in a temporary copy. The current schema version is `8`.
+
+CSV exports include `is_msi`, `msi_months` and `msi_start_date`. Imports
+recalculate installment amounts and remaining terms locally. Older CSV files
+without installment fields remain readable, but cannot recover missing MSI
+details. Each matching movement already in the database accounts for one row
+in the file. For example, if a file contains two identical purchases and one
+is already recorded, the import adds one purchase.
 
 ## Architecture and privacy
 

@@ -121,6 +121,16 @@ export function useSectionDataLoader(hasConfig: boolean, loaders: SectionLoaders
     },
   }
 
+  const refreshAfterMaintenance = useEffectEvent(() => {
+    if (!hasConfig) return
+    void sectionHandlers[activeSection]()
+    if (activeSection !== 'reminders') void loaders.loadReminders()
+  })
+
+  useEffect(() => {
+    return window.localDatabase?.onDailyMaintenance(() => refreshAfterMaintenance())
+  }, [])
+
   const handleSectionChange = (nextSection: AppSection): void => {
     setActiveSection(nextSection)
 

@@ -563,6 +563,8 @@
   "desktop.restoreFinanzasLitBackup": "Restaurar respaldo de Finanzas Lit",
   "desktop.saveFinanzasLitBackup": "Guardar respaldo de Finanzas Lit",
   "desktop.theBackupCouldNotBeCreated": "No se pudo crear el respaldo.",
+  "desktop.dailyMaintenanceFailed": "No se pudieron actualizar los vencimientos. Se volverá a intentar automáticamente.",
+  "desktop.notificationsFailed": "No se pudieron mostrar las notificaciones. Consulta tus recordatorios en la aplicación.",
   "desktop.theBackupIsInvalidOrCouldNotBe": "El respaldo no es válido o no pudo restaurarse.",
   "desktop.theCsvFileExceedsThe20MbLimit": "El archivo CSV supera el límite de 20 MB.",
   "desktop.theCsvIsInvalidOrCouldNotBe": "El CSV no es válido o no pudo importarse.",

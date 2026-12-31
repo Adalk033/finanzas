@@ -715,7 +715,7 @@ function nextMonthlyDateOnOrAfter(dateValue: string, day: number): string {
   return currentMonthDate >= dateValue ? currentMonthDate : addMonths(monthStart, 1, day)
 }
 
-function todayIso(): string {
+export function todayIso(): string {
   const now = new Date()
   return [
     now.getFullYear(),
@@ -1343,6 +1343,14 @@ function saveTransaction(
   allowInternalSource = false,
 ): Record<string, unknown> {
   const input = validateTransaction(db, body)
+  if (allowInternalSource && input.isMsi && body.msiStartDate) {
+    // A card's cut-off day may have changed since the original purchase.
+    const start = requiredDate(body, 'msiStartDate')
+    if (start !== input.transactionDate && start !== computeMsiStartDate(input.transactionDate, Number(start.slice(-2)))) {
+      throw new ValidationError(t('desktop.theCsvIsInvalidOrCouldNotBe'))
+    }
+    input.msiStartDate = start
+  }
   if (!allowInternalSource) {
     input.sourceType = null
     input.sourceId = null
@@ -2771,10 +2779,10 @@ function processDueSubscriptions(db: Database.Database): void {
   const due = db.prepare(`
     SELECT s.* FROM subscriptions s
     JOIN financial_instruments i ON i.id = s.instrument_id AND i.is_active = 1
-    WHERE s.is_active = 1 AND s.next_billing IS NOT NULL AND s.next_billing <= date('now', 'localtime')
+    WHERE s.is_active = 1 AND s.next_billing IS NOT NULL AND s.next_billing <= ?
     ORDER BY s.next_billing
     LIMIT 100
-  `).all() as DbRow[]
+  `).all(todayIso()) as DbRow[]
   if (due.length === 0) {
     return
   }
@@ -4697,13 +4705,18 @@ export function handleLocalRequest(payload: LocalRequestPayload): ApiResponse<un
     }
     const db = getDatabase()
     const url = new URL(payload.path, 'local://finanzas')
-    const data = routeRequest(db, url, method, payload.body)
-    // Changing navigation preferences must not trigger scheduled financial operations.
-    if (method !== 'GET' && url.pathname !== '/sidebar/preferences') {
+    const execute = () => routeRequest(db, url, method, payload.body)
+    if (method === 'GET' || url.pathname === '/sidebar/preferences') {
+      return { success: true, data: execute() }
+    }
+    // A failed response must never leave a committed movement behind.
+    const data = db.transaction(() => {
+      const result = execute()
       processDueSubscriptions(db)
       processDueRecurringIncomes(db)
       ensureAutomaticReminders(db)
-    }
+      return result
+    })()
     return { success: true, data }
   } catch (error) {
     return { success: false, error: safeError(error) }
@@ -4714,12 +4727,24 @@ export function getLocalDatabaseInfo(): DatabaseInfo {
   return databaseInfo(getDatabase())
 }
 
-export function runLocalMaintenance(): void {
-  const db = getDatabase()
-  ensureAutomaticStatements(db)
-  processDueSubscriptions(db)
-  processDueRecurringIncomes(db)
-  ensureAutomaticReminders(db)
+export function runLocalMaintenance(db = getDatabase()): void {
+  db.transaction(() => {
+    processDueSubscriptions(db)
+    processDueRecurringIncomes(db)
+    ensureAutomaticStatements(db)
+    ensureAutomaticReminders(db)
+  })()
+}
+
+export function createDailyMaintenanceCheck(): () => boolean {
+  let completedDate = ''
+  return () => {
+    const date = todayIso()
+    if (date === completedDate) return false
+    runLocalMaintenance()
+    completedDate = date
+    return true
+  }
 }
 
 export function getDueReminderNotifications(): Array<{ id: number; title: string; body: string }> {
@@ -4795,6 +4820,9 @@ export function exportTransactionsCsv(): string {
     'description',
     'notes',
     'affects_balance',
+    'is_msi',
+    'msi_months',
+    'msi_start_date',
   ]
   const rows = db.prepare(`
     SELECT t.*, i.name AS instrument_name
@@ -4815,68 +4843,92 @@ export function exportTransactionsCsv(): string {
       row.description ?? '',
       row.notes ?? '',
       row.affects_balance,
+      row.is_msi,
+      row.msi_months ?? '',
+      row.msi_start_date ?? '',
     ].map(escapeCsv).join(',')),
   ].join('\n')
 }
 
 export function importTransactionsCsv(content: string): { imported: number; skipped: number } {
-  const rows = parseCsvRows(content)
+  const rows = parseCsvRows(content.replace(/^\uFEFF/, ''))
   if (rows.length < 2 || rows.length > 50_001) {
     throw new ValidationError(t('validation.theCsvMustContain1To50000'))
   }
   const headers = rows[0]
   const requiredHeaders = ['date', 'type', 'amount', 'instrument_id']
-  if (!requiredHeaders.every((header) => headers.includes(header))) {
+  if (!requiredHeaders.every((header) => headers.includes(header)) || new Set(headers).size !== headers.length) {
     throw new ValidationError(t('validation.theCsvIsMissingRequiredColumns'))
   }
-  const indexOf = (header: string): number => headers.indexOf(header)
   const db = getDatabase()
+  const hasMsi = headers.includes('is_msi')
+  const invalid = () => new ValidationError(t('desktop.theCsvIsInvalidOrCouldNotBe'))
+  if (hasMsi !== headers.includes('msi_months') || (!hasMsi && headers.includes('msi_start_date'))) {
+    throw invalid()
+  }
+  const countMatches = db.prepare(`
+    SELECT COUNT(*) FROM transactions
+    WHERE instrument_id = @instrumentId AND transaction_date = @transactionDate
+      AND type = @type AND amount_cents = @amountCents
+      AND COALESCE(description, '') = @description AND COALESCE(notes, '') = @notes
+      AND category_id IS @categoryId AND subcategory_id IS @subcategoryId
+      AND affects_balance = @affectsBalance
+      AND (@hasMsi = 0 OR (is_msi = @isMsi AND msi_months IS @msiMonths
+        AND (@msiStartDate IS NULL OR msi_start_date = @msiStartDate)))
+  `).pluck()
+  // Each existing movement can match at most one row of this file.
+  const remaining = new Map<string, number>()
   let imported = 0
   let skipped = 0
+  let importedMsi = false
   const operation = db.transaction(() => {
     for (const values of rows.slice(1)) {
-      const instrumentId = Number(values[indexOf('instrument_id')])
-      const amount = Number(values[indexOf('amount')])
-      const transactionDate = values[indexOf('date')]
-      const type = values[indexOf('type')]
-      const descriptionIndex = indexOf('description')
-      const description = descriptionIndex >= 0 ? values[descriptionIndex] : ''
+      if (values.length !== headers.length) throw invalid()
+      const field = (name: string) => values[headers.indexOf(name)] ?? ''
+      const flag = (name: string, fallback: boolean) => {
+        if (!headers.includes(name)) return fallback
+        if (field(name) !== '0' && field(name) !== '1') throw invalid()
+        return field(name) === '1'
+      }
+      const id = (name: string) => searchInteger(field(name), name, 1, Number.MAX_SAFE_INTEGER)
+      const instrumentId = id('instrument_id')
+      const categoryId = field('category_id') ? id('category_id') : null
+      const subcategoryId = field('subcategory_id') ? id('subcategory_id') : null
+      if (!/^\d+(?:\.\d{1,2})?$/.test(field('amount').trim())) throw invalid()
+      const amount = Number(field('amount'))
       const amountCents = moneyToCents(amount, 'amount')
-      const duplicate = db.prepare(`
-        SELECT id FROM transactions
-        WHERE instrument_id = ? AND transaction_date = ? AND type = ?
-          AND amount_cents = ? AND COALESCE(description, '') = ?
-        LIMIT 1
-      `).get(instrumentId, transactionDate, type, amountCents, description)
-      if (duplicate) {
+      const transactionDate = requiredDate({ transactionDate: field('date') }, 'transactionDate')
+      const type = requiredEnum({ type: field('type') }, 'type', TRANSACTION_TYPES)
+      const description = field('description').trim()
+      const notes = field('notes').trim()
+      const affectsBalance = flag('affects_balance', true)
+      const isMsi = flag('is_msi', false)
+      const msiMonths = isMsi ? searchInteger(field('msi_months'), 'msiMonths', 2, Number.MAX_SAFE_INTEGER) : null
+      const msiStartDate = optionalDate({ msiStartDate: field('msi_start_date') }, 'msiStartDate')
+      if ((!isMsi && (field('msi_months') || msiStartDate)) ||
+          (isMsi && headers.includes('msi_start_date') && !msiStartDate)) throw invalid()
+      const match = {
+        instrumentId, transactionDate, type, amountCents, description, notes, categoryId,
+        subcategoryId, affectsBalance: Number(affectsBalance), hasMsi: Number(hasMsi),
+        isMsi: Number(isMsi), msiMonths, msiStartDate,
+      }
+      const key = JSON.stringify(match)
+      const available = remaining.get(key) ?? Number(countMatches.get(match))
+      remaining.set(key, Math.max(available - 1, 0))
+      if (available > 0) {
         skipped += 1
         continue
       }
-      const categoryIndex = indexOf('category_id')
-      const subcategoryIndex = indexOf('subcategory_id')
-      const notesIndex = indexOf('notes')
-      const affectsIndex = indexOf('affects_balance')
       const instrument = getInstrument(db, instrumentId)
       saveTransaction(db, {
-        instrumentId,
-        categoryId: categoryIndex >= 0 && values[categoryIndex]
-          ? Number(values[categoryIndex])
-          : null,
-        subcategoryId: subcategoryIndex >= 0 && values[subcategoryIndex]
-          ? Number(values[subcategoryIndex])
-          : null,
-        currencyId: toNumber(instrument.currency_id),
-        type,
-        amount,
-        description,
-        transactionDate,
-        notes: notesIndex >= 0 ? values[notesIndex] : '',
-        isMsi: false,
-        affectsBalance: affectsIndex < 0 || values[affectsIndex] !== '0',
-        sourceType: 'csv_import',
+        instrumentId, categoryId, subcategoryId, currencyId: instrument.currency_id,
+        type, amount, description, transactionDate, notes, affectsBalance,
+        isMsi, msiMonths, msiStartDate, sourceType: 'csv_import',
       }, undefined, true)
+      importedMsi ||= isMsi
       imported += 1
     }
+    if (importedMsi) syncMsiRemaining(db)
   })
   operation()
   return { imported, skipped }

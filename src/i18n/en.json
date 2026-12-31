@@ -563,6 +563,8 @@
   "desktop.restoreFinanzasLitBackup": "Restore Finanzas Lit backup",
   "desktop.saveFinanzasLitBackup": "Save Finanzas Lit backup",
   "desktop.theBackupCouldNotBeCreated": "The backup could not be created.",
+  "desktop.dailyMaintenanceFailed": "Due items could not be updated. The app will retry automatically.",
+  "desktop.notificationsFailed": "Notifications could not be shown. Check your reminders in the app.",
   "desktop.theBackupIsInvalidOrCouldNotBe": "The backup is invalid or could not be restored.",
   "desktop.theCsvFileExceedsThe20MbLimit": "The CSV file exceeds the 20 MB limit.",
   "desktop.theCsvIsInvalidOrCouldNotBe": "The CSV is invalid or could not be imported.",
