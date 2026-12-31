@@ -11,7 +11,8 @@ on the local machine.
 - The main process validates inputs, applies financial rules, and accesses
   `better-sqlite3`.
 - `electron/local-db.ts` initializes the schema and connection.
-- `electron/local-service.ts` contains validation, queries, and business rules.
+- `electron/local-service.ts` coordinates local requests, transactions, and daily maintenance.
+- `electron/services/` contains routing, validation, queries, and business rules grouped by domain.
 - `src/api/client.ts` preserves a uniform interface for controllers, but sends
   operations exclusively through IPC.
 - The network is not used to read or write financial information.

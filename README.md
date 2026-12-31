@@ -149,6 +149,16 @@ is already recorded, the import adds one purchase.
   prepared SQLite queries.
 - No network is used to read or write financial information.
 
+`electron/local-service.ts` is the entry point for local requests and daily
+maintenance. It validates the request envelope, coordinates SQLite transactions
+and returns safe errors. The route definitions in `electron/services/routes.ts`
+dispatch requests to the matching domain module in `electron/services/`.
+
+Each domain keeps its queries, input checks and financial rules together.
+Shared balance updates live in `balances.ts`, installment calculations in
+`msi.ts` and calendar rules in `dates.ts`. Domain modules use the database
+connection passed by the caller so related operations share a transaction.
+
 Operations that modify balances run atomically, and errors are returned with
 messages suitable for the interface, without exposing SQL, internal paths or
 stack traces.
