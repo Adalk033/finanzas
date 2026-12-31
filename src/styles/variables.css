@@ -34,6 +34,7 @@
   --color-nav-hover: #24282E;
   --color-nav-active: #292D34;
   --color-nav-indicator: #D5D8DC;
+  --color-nav-focus: rgba(217, 220, 223, 0.18);
   --color-nav-text: #C6CAD0;
   --color-nav-text-active: #F0F1F2;
   --color-nav-icon: #9CA2AA;
@@ -43,7 +44,7 @@
   --color-action-primary-hover: #F0F1F2;
   --color-action-muted: #9EA4AC;
   --color-action-soft: rgba(217, 220, 223, 0.08);
-  --color-focus-ring: rgba(217, 220, 223, 0.18);
+  --color-focus-ring: var(--color-action-primary);
 
   --color-positive: #62C99A;
   --color-positive-soft: rgba(98, 201, 154, 0.12);
@@ -108,8 +109,22 @@
   --color-chart-secondary: var(--color-chart-series-2);
   --color-yellow-light: var(--color-warning);
 
-  --shadow-card: 0 12px 32px rgba(10, 12, 16, 0.16);
+  /* Choose a border by surface, even when two roles share a color. */
+  --border-card: 1px solid var(--color-border-secondary);
+  --border-panel: 1px solid var(--color-border-subtle);
+  --border-control: 1px solid var(--color-border-secondary);
+  --border-overlay: 1px solid var(--color-border-primary);
+  --border-divider: 1px solid var(--color-divider);
+  --border-empty: 1px dashed var(--color-border-secondary);
   --radius-card: 10px;
+  --radius-panel: 8px;
+  --radius-control: 8px;
+  --radius-nav: 4px;
+  --radius-nav-action: 9px;
+  --radius-pill: 999px;
+  --radius-circle: 50%;
+  --focus-outline: 2px solid var(--color-focus-ring);
+  --shadow-card: 0 12px 32px rgba(10, 12, 16, 0.16);
   --space-1: 8px;
   --space-2: 16px;
   --space-3: 24px;
