@@ -6,6 +6,7 @@ export interface ApiResponse<T> {
 
 export interface DatabaseInfo {
   path: string
+  automaticBackups?: { directory: string; limit: number }
   schemaVersion: string
   journalMode: string
   banks: number

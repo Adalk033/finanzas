@@ -138,6 +138,17 @@ export function SettingsSection({
               <dt>{t('common.file')}</dt>
               <dd>{info.path}</dd>
             </div>
+            {info.automaticBackups ? (
+              <div className="settings-database__row">
+                <dt>{t('settings.automaticBackups')}</dt>
+                <dd>
+                  {info.automaticBackups.directory}
+                  <p className="card__subtitle">
+                    {t('settings.automaticBackupSchedule', { limit: info.automaticBackups.limit })}
+                  </p>
+                </dd>
+              </div>
+            ) : null}
             <div className="settings-database__row">
               <dt>{t('common.schemaVersion')}</dt>
               <dd>{info.schemaVersion}</dd>

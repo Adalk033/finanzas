@@ -119,6 +119,16 @@ From Settings you can:
 - export movements to CSV;
 - import the same CSV format with duplicate detection.
 
+The first time the app opens each local day, it saves a SQLite snapshot under
+`backups` in Electron's active `userData` directory. The app also checks at
+midnight and after waking up. Settings displays the exact path and the restore
+dialog opens there. Development uses the separate `Finanzas Lit Dev` profile.
+
+The app keeps 30 daily snapshots. It checks the new copy before removing old
+files matching the reserved name `finanzas-lit-auto-YYYY-MM-DD.sqlite`. Manual
+backups and pre-restore copies use different names. Daily snapshots are local
+and share the same disk as the installed app's database.
+
 Restoration checks schema compatibility, database integrity and foreign keys
 before replacing the active database. Older compatible backups are migrated
 in a temporary copy. The current schema version is `8`.

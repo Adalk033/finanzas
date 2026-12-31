@@ -635,6 +635,19 @@ function checkIntegrity(db: Database.Database): void {
   }
 }
 
+export function verifyLocalBackup(filePath: string): void {
+  const copy = new Database(filePath, { readonly: true, fileMustExist: true })
+  try {
+    copy.pragma('foreign_keys = ON')
+    copy.pragma('trusted_schema = OFF')
+    checkIntegrity(copy)
+    const version = copy.prepare("SELECT value FROM app_metadata WHERE key = 'schema_version'").pluck().get()
+    if (version !== String(SCHEMA_VERSION)) throw new Error('Versión de respaldo incompatible.')
+  } finally {
+    copy.close()
+  }
+}
+
 function schemaFields(db: Database.Database): Set<string> {
   const fields = db.prepare(`
     SELECT t.name AS entity, c.name AS field, c.type AS definition, c.pk AS key

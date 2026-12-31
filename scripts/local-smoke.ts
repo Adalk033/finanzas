@@ -4,6 +4,7 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import { mock } from 'node:test'
 import Database from 'better-sqlite3'
+import { createAutomaticBackups } from '../electron/automatic-backups.js'
 import { filterNavigationGroups, getNavigationGroups } from '../src/app/navigation.js'
 import { getLanguage, isLanguage, setLanguage, t } from '../src/i18n/catalog.js'
 import { loadLanguage, saveLanguage } from '../electron/language-preference.js'
@@ -1920,10 +1921,77 @@ try {
   closeLocalDb()
   initializeLocalDb(path.join(tempDirectory, 'integrity.sqlite'))
   verifyMovementIntegrity()
+  await verifyAutomaticBackups()
 } finally {
   mock.timers.reset()
   closeLocalDb()
   fs.rmSync(tempDirectory, { recursive: true, force: true })
+}
+
+async function verifyAutomaticBackups(): Promise<void> {
+  const profile = path.join(tempDirectory, 'profile')
+  const backups = createAutomaticBackups(profile)
+  const directory = path.join(profile, 'backups')
+  assert.equal(backups.directory, directory)
+  const dailyFiles = () => fs.readdirSync(directory).filter((name) => name.endsWith('.sqlite') &&
+    name.startsWith('finanzas-lit-auto-')).sort()
+  const balances = request('/instruments')
+  const first = backups.run()
+  assert.equal(backups.run(), first)
+  await first
+  assert.equal(backups.pending, undefined)
+  const firstName = 'finanzas-lit-auto-2026-07-19.sqlite'
+  assert.deepEqual(dailyFiles(), [firstName])
+  const firstPath = path.join(directory, firstName)
+  assert.equal(backups.isReservedPath(firstPath), true)
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(directory).mode & 0o777, 0o700)
+    assert.equal(fs.statSync(firstPath).mode & 0o777, 0o600)
+  }
+  request('/banks', 'POST', { name: 'Después del respaldo diario' })
+  await backups.run()
+  await createAutomaticBackups(profile).run()
+  assert.deepEqual(dailyFiles(), [firstName])
+  restoreLocalDb(firstPath, runLocalMaintenance)
+  assert.deepEqual(request('/instruments'), balances)
+  assert.equal(request<Array<{ name: string }>>('/banks').some((bank) => bank.name === 'Después del respaldo diario'), false)
+
+  const manual = path.join(directory, 'finanzas-lit-2026-07-19.sqlite')
+  assert.equal(backups.isReservedPath(manual), false)
+  const safety = path.join(directory, 'finanzas.sqlite.before-restore-2026-07-19')
+  fs.copyFileSync(firstPath, manual)
+  fs.copyFileSync(firstPath, safety)
+  for (let day = 0; day < 29; day++) {
+    mock.timers.tick(86_400_000)
+    await backups.run()
+  }
+  assert.equal(dailyFiles().length, 30)
+  mock.timers.tick(86_400_000)
+  const finalName = 'finanzas-lit-auto-2026-08-18.sqlite'
+  const blocked = path.join(directory, finalName)
+  fs.mkdirSync(blocked)
+  await assert.rejects(backups.run())
+  assert.equal(fs.existsSync(firstPath), true)
+  assert.equal(backups.pending, undefined)
+  fs.rmdirSync(blocked)
+  const db = getDatabase()
+  db.pragma('foreign_keys = OFF')
+  try {
+    db.prepare('UPDATE financial_instruments SET bank_id = ?').run(999999)
+  } finally {
+    db.pragma('foreign_keys = ON')
+  }
+  await assert.rejects(backups.run())
+  assert.equal(fs.existsSync(blocked), false)
+  assert.equal(fs.existsSync(firstPath), true)
+  db.exec('UPDATE financial_instruments SET bank_id = (SELECT MIN(id) FROM banks)')
+  await backups.run()
+  assert.equal(dailyFiles().length, 30)
+  assert.equal(dailyFiles().at(-1), finalName)
+  assert.equal(fs.existsSync(firstPath), false)
+  assert.equal(fs.existsSync(manual), true)
+  assert.equal(fs.existsSync(safety), true)
+  assert.equal(fs.readdirSync(directory).some((name) => name.startsWith('.pending-')), false)
 }
 
 function verifyMovementIntegrity(): void {

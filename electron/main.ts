@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Notification, powerMonitor, type IpcMainInvokeEvent } from 'electron'
 import { IPC_CHANNELS } from './ipc-channels.js'
+import { AUTOMATIC_BACKUP_LIMIT, createAutomaticBackups } from './automatic-backups.js'
 import {
   backupLocalDb,
   closeLocalDb,
@@ -159,7 +160,7 @@ function protectDatabaseFiles(dbPath: string): void {
   }
 }
 
-function registerIpcHandlers(): void {
+function registerIpcHandlers(backups: ReturnType<typeof createAutomaticBackups>): void {
   ipcMain.handle(IPC_CHANNELS.GET_LANGUAGE, (event) => {
     assertTrustedIpcEvent(event)
     return { success: true, data: getLanguage() }
@@ -192,7 +193,10 @@ function registerIpcHandlers(): void {
   )
   ipcMain.handle(IPC_CHANNELS.DATABASE_INFO, (event) => {
     assertTrustedIpcEvent(event)
-    return getLocalDatabaseInfo()
+    return {
+      ...getLocalDatabaseInfo(),
+      automaticBackups: { directory: backups.directory, limit: AUTOMATIC_BACKUP_LIMIT },
+    }
   })
   ipcMain.handle(IPC_CHANNELS.DATABASE_BACKUP, async (event) => {
     assertTrustedIpcEvent(event)
@@ -202,6 +206,9 @@ function registerIpcHandlers(): void {
       filters: [{ name: 'SQLite', extensions: ['sqlite'] }],
     })
     if (result.canceled || !result.filePath) return { success: true, canceled: true }
+    if (backups.isReservedPath(result.filePath)) {
+      return { success: false, error: t('desktop.reservedBackupName') }
+    }
     try {
       await backupLocalDb(result.filePath)
       return { success: true, path: result.filePath }
@@ -213,10 +220,13 @@ function registerIpcHandlers(): void {
     assertTrustedIpcEvent(event)
     const result = await dialog.showOpenDialog({
       title: t('desktop.restoreFinanzasLitBackup'),
+      defaultPath: backups.directory,
       properties: ['openFile'],
       filters: [{ name: 'SQLite', extensions: ['sqlite', 'db'] }],
     })
     if (result.canceled || !result.filePaths[0]) return { success: true, canceled: true }
+    // A running SQLite backup must release the connection before it is replaced.
+    if (backups.pending) await Promise.allSettled([backups.pending])
     try {
       restoreLocalDb(result.filePaths[0], runLocalMaintenance)
       shownNotificationIds.clear()
@@ -291,14 +301,37 @@ async function startApp(): Promise<void> {
   initializeLocalDb(dbPath)
   protectDatabaseFiles(dbPath)
   checkDailyMaintenance()
-  registerIpcHandlers()
+  const backups = createAutomaticBackups(app.getPath('userData'))
+  let backupErrorShown = false
+  const checkBackup = async (): Promise<void> => {
+    try {
+      await backups.run()
+      backupErrorShown = false
+    } catch {
+      if (!backupErrorShown) {
+        backupErrorShown = true
+        dialog.showErrorBox('Finanzas Lit', t('desktop.automaticBackupFailed'))
+      }
+    }
+  }
+  registerIpcHandlers(backups)
   createMainWindow()
   notifyAfterCommit()
-  const timer = setInterval(updateDueItems, 60_000)
-  powerMonitor.on('resume', updateDueItems)
-  app.once('before-quit', () => {
+  void checkBackup()
+  const checkDailyTasks = () => {
+    updateDueItems()
+    void checkBackup()
+  }
+  const timer = setInterval(checkDailyTasks, 60_000)
+  powerMonitor.on('resume', checkDailyTasks)
+  app.on('before-quit', (event) => {
     clearInterval(timer)
-    powerMonitor.off('resume', updateDueItems)
+    powerMonitor.off('resume', checkDailyTasks)
+    if (backups.pending) {
+      event.preventDefault()
+      void Promise.allSettled([backups.pending]).then(() => app.quit())
+      return
+    }
     closeLocalDb()
   })
 
